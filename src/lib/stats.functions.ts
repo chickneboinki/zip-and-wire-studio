@@ -4,12 +4,16 @@ import { loadInjuries, loadPlayerLog, loadTeamTable, loadProps, loadTeamForm, lo
 import { loadGameLive } from "./live.server";
 import { cached } from "./snapshots.server";
 import { todayISO } from "./dates";
+import { groupProps } from "./props-group";
 
 const leagueSchema = z.enum(["nba", "nfl", "ncaaf", "ncaab", "nhl", "mlb", "soccer"]);
 
 export const getProps = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ league: leagueSchema, day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).parse(d))
-  .handler(async ({ data }) => cached("props", data.league, data.day ?? todayISO(), () => loadProps(data.league, data.day)));
+  .handler(async ({ data }) => {
+    const r = await cached("props", data.league, data.day ?? todayISO(), () => loadProps(data.league, data.day));
+    return { ...r, props: groupProps(r.props) };
+  });
 
 export const getPlayerLog = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ league: leagueSchema, player: z.string().min(1).max(80), marketKey: z.string().max(40) }).parse(d))

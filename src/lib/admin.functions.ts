@@ -30,7 +30,23 @@ export const adminSync = createServerFn({ method: "POST" })
     ]);
     const saved: string[] = [];
     if (games.status === "fulfilled") { await writeSnapshot("games", data.league, data.day, games.value); saved.push("games"); }
-    if (props.status === "fulfilled") { await writeSnapshot("props", data.league, data.day, props.value); saved.push("props"); }
+    if (props.status === "fulfilled") {
+      // Save each player's recent games too, so L5/L10, score and EV show without live stat lookups.
+      const { groupProps } = await import("./props-group");
+      const { loadPlayerLog } = await import("./stats.server");
+      const list = groupProps(props.value.props);
+      let next = 0;
+      await Promise.all(Array.from({ length: 8 }, async () => {
+        while (next < list.length) {
+          const p = list[next++]!;
+          if (p.history || !p.marketKey) continue;
+          const log = await loadPlayerLog(data.league, p.player, p.marketKey).catch(() => null);
+          if (log?.games.length) { p.history = log.games; p.team = log.team; p.position = log.position; }
+        }
+      }));
+      await writeSnapshot("props", data.league, data.day, { ...props.value, props: list });
+      saved.push("props");
+    }
     if (trends.status === "fulfilled") { await writeSnapshot("trends", data.league, data.day, trends.value); saved.push("trends"); }
     return { league: data.league, saved };
   });

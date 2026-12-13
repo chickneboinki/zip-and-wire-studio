@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { groupProps } from "@/lib/props-group";
 
-const mk = (line: number, over: number, under?: number) => ({ player: "A Mara", marketKey: "player_points", home: "OKC", line, books: [{ over, ...(under !== undefined ? { under } : {}) }] });
+const mk = (line: number, over: number, under?: number) => ({ player: "A Mara", marketKey: "player_points", home: "OKC", line, books: [{ over, ...(under !== undefined ? { under } : {}) }], alts: [] as { line: number; price: number }[] });
 
 describe("groupProps", () => {
   it("shows one card per player and stat, using the two-sided main line", () => {

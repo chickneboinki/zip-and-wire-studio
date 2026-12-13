@@ -22,9 +22,22 @@ use the editor.
 - **AI gateway.** Keep model calls on Lovable's gateway, and keep
   `LOVABLE_API_KEY` out of browser code.
 - **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `get_connector_setup_url` only returns the dashboard link. When a
+  which are enabled; `add_connector` only returns the dashboard link. When a
   connector is enabled, calls go through the connector gateway and need
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Odds come first from live FanDuel (`src/lib/fanduel.server.ts`, public sbapi, no key, cached 2–5 min) for games and player props; then The Odds API (`ODDS_API_KEY`), ESPN posted lines, seeded samples, so pages never break.
+- Betting math lives in pure `src/lib/odds-math.ts` / `src/lib/ev.ts` with tests in `src/test/` — keep EV logic out of components.
+- Sample data must be seeded (`seeded()` in `src/lib/sports.ts`), never Math.random, so SSR and client render the same.
+- Picks are stored in the browser (`src/lib/picks.ts`) until accounts exist.
+- NBA sportsbook props come from The Odds API per-event endpoint (~4 credits per game, cached 5 min). All leagues fall back to roster/season-average projections from `src/lib/projections.server.ts`, real players only — no made-up player fallback (empty day shows no props); football rosters are grouped under `items` and use Last-5 totals / 5, plus quarter props at 25% share; projections never use invented sportsbook prices. ESPN access is centralized in `src/lib/espn.server.ts`; live box stats are in `src/lib/live.server.ts`. Stats, game logs, team form and injuries use ESPN's free public site API — no key, unofficial, so every caller must handle null/empty.
+- `/props` list lives in `props.index.tsx` so `/props/$id` renders as its own page (a parent `props.tsx` without `<Outlet />` swallowed it).
+- Games, Props and Trends take an optional `day` (YYYY-MM-DD) search param, carried across the nav by `__root.tsx`; past-day projection props are graded from ESPN final box scores via `loadBoxValues`/`boxStat` in `live.server.ts`.
+- Parlay selection context lives in `parlay-context.server.ts`; use observed ESPN team/injury data and kickoff-hour Open-Meteo forecasts, explicitly mark unknowns, and never equate season totals with league defense ranks.
+- Parlay eligibility and weather scope rules live in pure `parlay-context.ts` with tests; unavailable players are excluded, questionable/returning players require contextual review.
+- Shared parlays are bounded, validated URL-fragment snapshots, not stored records or placed wagers; canvas image export runs only on user action, so sharing never triggers AI inference.
+- Player log lookups are client-throttled (6 at once) and retried in `props-queries.ts`; empty ESPN searches are never cached (`forget` in `espn.server.ts`) so a "Pull stats" refetch can recover missed stats.

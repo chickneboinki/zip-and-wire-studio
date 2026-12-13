@@ -10,33 +10,141 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AccountRouteImport } from './routes/account'
+import { Route as ParlayRouteImport } from './routes/parlay'
+import { Route as PicksRouteImport } from './routes/picks'
+import { Route as ProRouteImport } from './routes/pro'
+import { Route as TrendsRouteImport } from './routes/trends'
+import { Route as PropsIndexRouteImport } from './routes/props.index'
+import { Route as PropsIdRouteImport } from './routes/props.$id'
+import { Route as GamesLeagueIdRouteImport } from './routes/games/$league.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AccountRoute = AccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ParlayRoute = ParlayRouteImport.update({
+  id: '/parlay',
+  path: '/parlay',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PicksRoute = PicksRouteImport.update({
+  id: '/picks',
+  path: '/picks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProRoute = ProRouteImport.update({
+  id: '/pro',
+  path: '/pro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrendsRoute = TrendsRouteImport.update({
+  id: '/trends',
+  path: '/trends',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PropsIndexRoute = PropsIndexRouteImport.update({
+  id: '/props/',
+  path: '/props/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PropsIdRoute = PropsIdRouteImport.update({
+  id: '/props/$id',
+  path: '/props/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GamesLeagueIdRoute = GamesLeagueIdRouteImport.update({
+  id: '/games/$league/$id',
+  path: '/games/$league/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/parlay': typeof ParlayRoute
+  '/picks': typeof PicksRoute
+  '/pro': typeof ProRoute
+  '/trends': typeof TrendsRoute
+  '/props/$id': typeof PropsIdRoute
+  '/props/': typeof PropsIndexRoute
+  '/games/$league/$id': typeof GamesLeagueIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/parlay': typeof ParlayRoute
+  '/picks': typeof PicksRoute
+  '/pro': typeof ProRoute
+  '/trends': typeof TrendsRoute
+  '/props/$id': typeof PropsIdRoute
+  '/props': typeof PropsIndexRoute
+  '/games/$league/$id': typeof GamesLeagueIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/account': typeof AccountRoute
+  '/parlay': typeof ParlayRoute
+  '/picks': typeof PicksRoute
+  '/pro': typeof ProRoute
+  '/trends': typeof TrendsRoute
+  '/props/$id': typeof PropsIdRoute
+  '/props/': typeof PropsIndexRoute
+  '/games/$league/$id': typeof GamesLeagueIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/account'
+    | '/parlay'
+    | '/picks'
+    | '/pro'
+    | '/trends'
+    | '/props/$id'
+    | '/props/'
+    | '/games/$league/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/account'
+    | '/parlay'
+    | '/picks'
+    | '/pro'
+    | '/trends'
+    | '/props/$id'
+    | '/props'
+    | '/games/$league/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/account'
+    | '/parlay'
+    | '/picks'
+    | '/pro'
+    | '/trends'
+    | '/props/$id'
+    | '/props/'
+    | '/games/$league/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AccountRoute: typeof AccountRoute
+  ParlayRoute: typeof ParlayRoute
+  PicksRoute: typeof PicksRoute
+  ProRoute: typeof ProRoute
+  TrendsRoute: typeof TrendsRoute
+  PropsIdRoute: typeof PropsIdRoute
+  PropsIndexRoute: typeof PropsIndexRoute
+  GamesLeagueIdRoute: typeof GamesLeagueIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +156,75 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/account': {
+      id: '/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/parlay': {
+      id: '/parlay'
+      path: '/parlay'
+      fullPath: '/parlay'
+      preLoaderRoute: typeof ParlayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/picks': {
+      id: '/picks'
+      path: '/picks'
+      fullPath: '/picks'
+      preLoaderRoute: typeof PicksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pro': {
+      id: '/pro'
+      path: '/pro'
+      fullPath: '/pro'
+      preLoaderRoute: typeof ProRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/trends': {
+      id: '/trends'
+      path: '/trends'
+      fullPath: '/trends'
+      preLoaderRoute: typeof TrendsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/props/': {
+      id: '/props/'
+      path: '/props'
+      fullPath: '/props/'
+      preLoaderRoute: typeof PropsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/props/$id': {
+      id: '/props/$id'
+      path: '/props/$id'
+      fullPath: '/props/$id'
+      preLoaderRoute: typeof PropsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/games/$league/$id': {
+      id: '/games/$league/$id'
+      path: '/games/$league/$id'
+      fullPath: '/games/$league/$id'
+      preLoaderRoute: typeof GamesLeagueIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AccountRoute: AccountRoute,
+  ParlayRoute: ParlayRoute,
+  PicksRoute: PicksRoute,
+  ProRoute: ProRoute,
+  TrendsRoute: TrendsRoute,
+  PropsIdRoute: PropsIdRoute,
+  PropsIndexRoute: PropsIndexRoute,
+  GamesLeagueIdRoute: GamesLeagueIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

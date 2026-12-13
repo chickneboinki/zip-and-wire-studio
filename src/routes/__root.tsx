@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
+  useSearch,
   createRootRouteWithContext,
   useRouter,
   HeadContent,
@@ -9,7 +10,9 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { Flame, Goal, Sparkles, Crown, Ticket, User } from "lucide-react";
 
+import { ParlayChat } from "@/components/app/parlay-chat";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -81,11 +84,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
+      { title: "Edgeline — Sports betting odds, props & EV+ finder" },
+      { name: "description", content: "Compare live sportsbook odds, find +EV bets, research player props and track your picks." },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { property: "og:title", content: "Edgeline" },
+      { property: "og:description", content: "Compare live sportsbook odds, find +EV bets, research player props and track your picks." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
@@ -95,6 +98,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Manrope:wght@400;500;600;700;800&display=swap" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),
@@ -124,7 +130,61 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <div className="min-h-screen pb-24 md:pb-0">
+        <TopNav />
+        <Outlet />
+      </div>
+      <BottomNav />
+      <ParlayChat />
     </QueryClientProvider>
+  );
+}
+
+const NAV = [
+  { to: "/trends", label: "Trends", icon: Flame },
+  { to: "/", label: "Games", icon: Goal },
+  { to: "/props", label: "Props", icon: Sparkles },
+  { to: "/pro", label: "Pro", icon: Crown },
+  { to: "/picks", label: "My picks", icon: Ticket },
+] as const;
+
+function useCarry() {
+  const s = useSearch({ strict: false }) as { league?: string; day?: string };
+  return { ...(s.league ? { league: s.league } : {}), ...(s.day ? { day: s.day } : {}) };
+}
+
+function TopNav() {
+  const carry = useCarry();
+  return (
+    <header className="sticky top-0 z-40 hidden border-b bg-background/85 backdrop-blur md:block">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-4">
+        <Link to="/" className="font-display text-xl font-black tracking-tight">edge<span className="text-primary">line</span></Link>
+        <nav className="flex gap-1">
+          {NAV.map((n) => (
+            <Link key={n.to} to={n.to} search={n.to === "/picks" ? {} : (carry as never)} activeOptions={{ exact: n.to === "/" }}
+              className="flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold text-muted-foreground hover:text-foreground"
+              activeProps={{ className: "bg-ink !text-ink-foreground" }}>
+              <n.icon className="size-4" />{n.label}
+            </Link>
+          ))}
+        </nav>
+        <Link to="/account" aria-label="Account" className="ml-auto grid size-9 place-items-center rounded-full bg-muted"><User className="size-4" /></Link>
+      </div>
+    </header>
+  );
+}
+
+function BottomNav() {
+  const carry = useCarry();
+  return (
+    <nav className="fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 rounded-full border bg-card/90 p-1 shadow-card backdrop-blur md:hidden">
+      {NAV.map((n) => (
+        <Link key={n.to} to={n.to} search={n.to === "/picks" ? {} : (carry as never)} activeOptions={{ exact: n.to === "/" }}
+          className="flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[11px] font-bold text-foreground"
+          activeProps={{ className: "bg-primary/15 !text-primary" }}>
+          <n.icon className="size-5" />{n.label}
+        </Link>
+      ))}
+    </nav>
   );
 }

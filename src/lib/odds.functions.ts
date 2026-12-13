@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { loadGames } from "./odds.server";
+import { loadGames as loadGamesLive } from "./odds.server";
+import { cached } from "./snapshots.server";
+const loadGames = (l: LeagueId, day: string) => cached("games", l, day, () => loadGamesLive(l, day));
 import { findEvBets } from "./ev";
 import { withModel } from "./stats.server";
 import type { LeagueId } from "./sports";

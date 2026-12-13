@@ -2,12 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { loadInjuries, loadPlayerLog, loadTeamTable, loadProps, loadTeamForm, loadTrends } from "./stats.server";
 import { loadGameLive } from "./live.server";
+import { cached } from "./snapshots.server";
+import { todayISO } from "./dates";
 
 const leagueSchema = z.enum(["nba", "nfl", "ncaaf", "ncaab", "nhl", "mlb", "soccer"]);
 
 export const getProps = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ league: leagueSchema, day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).parse(d))
-  .handler(async ({ data }) => loadProps(data.league, data.day));
+  .handler(async ({ data }) => cached("props", data.league, data.day ?? todayISO(), () => loadProps(data.league, data.day)));
 
 export const getPlayerLog = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ league: leagueSchema, player: z.string().min(1).max(80), marketKey: z.string().max(40) }).parse(d))
@@ -28,7 +30,7 @@ export const getTeamForm = createServerFn({ method: "GET" })
 
 export const getTrends = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ league: leagueSchema, day: z.string() }).parse(d))
-  .handler(async ({ data }) => loadTrends(data.league, data.day));
+  .handler(async ({ data }) => cached("trends", data.league, data.day, () => loadTrends(data.league, data.day)));
 
 export const getGameLive = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ league: leagueSchema, id: z.string().min(1).max(50) }).parse(d))

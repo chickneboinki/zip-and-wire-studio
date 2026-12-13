@@ -41,3 +41,4 @@ use the editor.
 - Parlay eligibility and weather scope rules live in pure `parlay-context.ts` with tests; unavailable players are excluded, questionable/returning players require contextual review.
 - Shared parlays are bounded, validated URL-fragment snapshots, not stored records or placed wagers; canvas image export runs only on user action, so sharing never triggers AI inference.
 - Player log lookups are client-throttled (6 at once) and retried in `props-queries.ts`; empty ESPN searches are never cached (`forget` in `espn.server.ts`) so a "Pull stats" refetch can recover missed stats.
+- Daily snapshots: games/props/trends server fns read `daily_snapshots` (Lovable Cloud) first via `cached()` in `snapshots.server.ts`, scraping live only when no saved copy exists; `/admin` (ADMIN_PASSWORD secret) pulls and saves a day per league so blocked networks never hit scrapers.

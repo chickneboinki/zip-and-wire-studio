@@ -1,6 +1,7 @@
 // Live FanDuel Sportsbook odds (public sbapi JSON). Hardened: multi-region, retries, cache.
 import type { BookLine, Game, LeagueId } from "./sports";
 import type { LiveProp } from "./stats.server";
+import { scraperFetch } from "./scraper-proxy";
 
 const AK = "FhMFpcPWXMeyZxOx";
 const REGIONS = ["nj", "il", "pa", "mi", "va", "wv", "in"];
@@ -54,7 +55,7 @@ async function fd(path: string, ttl: number): Promise<FdPage | null> {
     const url = `${base}${path}${path.includes("?") ? "&" : "?"}_ak=${AK}`;
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const res = await fetch(url, {
+        const res = await scraperFetch(url, {
           headers: headers(),
           signal: AbortSignal.timeout(20_000),
         });

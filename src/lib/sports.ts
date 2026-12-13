@@ -32,6 +32,15 @@ export const BOOKS: { key: string; name: string }[] = [
 
 export const bookName = (key: string) => BOOKS.find((b) => b.key === key)?.name ?? key;
 
+/** Books the app scrapes live (filter UI). */
+export type BookId = "fanduel" | "draftkings";
+export const LIVE_BOOKS: { id: BookId; name: string }[] = [
+  { id: "fanduel", name: "FanDuel" },
+  { id: "draftkings", name: "DraftKings" },
+];
+export const isBookId = (v: unknown): v is BookId => v === "fanduel" || v === "draftkings";
+
+
 export type Team = { name: string; abbr: string; record: string };
 export type Price = { point?: number; price: number };
 export type BookLine = {
@@ -244,10 +253,20 @@ export function sampleTrends(league: LeagueId, day: string): Trend[] {
   });
 }
 
-/** Best (highest payout) price across books. */
-export function best<T>(lines: BookLine[], pick: (l: BookLine) => T | undefined, price: (v: T) => number) {
+/** Lines for one sportsbook only (no mixing). */
+export function linesForBook(lines: BookLine[], book: string | undefined) {
+  if (!book) return lines;
+  return lines.filter((l) => l.book === book);
+}
+
+/**
+ * Price for a market from a single book when `book` is set.
+ * If book is omitted, falls back to best (highest) payout across books.
+ */
+export function best<T>(lines: BookLine[], pick: (l: BookLine) => T | undefined, price: (v: T) => number, book?: string) {
+  const pool = linesForBook(lines, book);
   let out: { value: T; book: string } | undefined;
-  for (const l of lines) {
+  for (const l of pool) {
     const v = pick(l);
     if (v === undefined) continue;
     if (!out || price(v) > price(out.value)) out = { value: v, book: l.book };

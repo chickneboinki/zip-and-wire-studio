@@ -2,10 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { ChevronRight, Search } from "lucide-react";
 import { useState } from "react";
-import { DataNotice, HitBar, LeagueTabs, OddsButton, PageHeader, TeamBadge, DayPicker } from "@/components/app/ui";
+import { DataNotice, HitBar, LeagueTabs, BookTabs, OddsButton, PageHeader, TeamBadge, DayPicker } from "@/components/app/ui";
 import { fmtTime, todayISO } from "@/lib/dates";
 import { getGames } from "@/lib/odds.functions";
-import { best, LEAGUES, type Game, type LeagueId } from "@/lib/sports";
+import { best, isBookId, LEAGUES, type BookId, type Game, type LeagueId } from "@/lib/sports";
 import { coverRate, marketWinProb, overRate } from "@/lib/model";
 
 const isLeague = (v: unknown): v is LeagueId => LEAGUES.some((l) => l.id === v);
@@ -13,9 +13,10 @@ export const gamesQuery = (league: LeagueId, day: string) =>
   queryOptions({ queryKey: ["games", league, day], queryFn: () => getGames({ data: { league, day } }), refetchInterval: 60_000 });
 
 export const Route = createFileRoute("/")({
-  validateSearch: (s: Record<string, unknown>): { league?: LeagueId; day?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { league?: LeagueId; day?: string; book?: BookId } => ({
     ...(isLeague(s["league"]) ? { league: s["league"] } : {}),
     ...(typeof s["day"] === "string" ? { day: s["day"] } : {}),
+    ...(isBookId(s["book"]) ? { book: s["book"] } : {}),
   }),
   loaderDeps: ({ search }) => ({ league: search.league ?? "nba", day: search.day ?? "" }),
   loader: ({ context, deps }) => context.queryClient.ensureQueryData(gamesQuery(deps.league, deps.day || todayISO())),
@@ -37,6 +38,7 @@ function GamesPage() {
   const navigate = Route.useNavigate();
   const league = search.league ?? "nba";
   const day = search.day ?? todayISO();
+  const book: BookId = search.book ?? "fanduel";
   const { data } = useSuspenseQuery(gamesQuery(league, day));
   const [q, setQ] = useState("");
   const games = data.games.filter((g) => `${g.home.name} ${g.away.name}`.toLowerCase().includes(q.toLowerCase()));
@@ -44,6 +46,9 @@ function GamesPage() {
     <>
       <PageHeader title="Games" right={<DataNotice live={data.live} error={data.error} />}>
         <LeagueTabs value={league} onChange={(l) => navigate({ to: ".", search: (p) => ({ ...p, league: l }) })} />
+        <div className="mt-2">
+          <BookTabs value={book} onChange={(b) => navigate({ to: ".", search: (p) => ({ ...p, book: b }) })} />
+        </div>
       </PageHeader>
       <div className="mx-auto max-w-6xl px-4">
         <div className="sticky top-0 z-30 -mx-4 space-y-3 border-b bg-background/90 px-4 py-3 backdrop-blur md:top-14">
@@ -56,18 +61,18 @@ function GamesPage() {
         {games.length === 0 ? (
           <p className="py-20 text-center font-bold text-muted-foreground">No games for {LEAGUES.find((l) => l.id === league)?.label ?? "this sport"} on this day.</p>
         ) : (
-          <div className="grid gap-4 py-4 lg:grid-cols-2">{games.map((g) => <GameCard key={g.id} g={g} />)}</div>
+          <div className="grid gap-4 py-4 lg:grid-cols-2">{games.map((g) => <GameCard key={g.id} g={g} book={book} />)}</div>
         )}
       </div>
     </>
   );
 }
 
-function GameCard({ g }: { g: Game }) {
-  const ml = { h: best(g.lines, (l) => l.ml?.home, (v) => v), a: best(g.lines, (l) => l.ml?.away, (v) => v) };
-  const sp = { h: best(g.lines, (l) => l.spread?.home, (v) => v.price), a: best(g.lines, (l) => l.spread?.away, (v) => v.price) };
-  const ov = best(g.lines, (l) => l.total?.over, (v) => v.price);
-  const un = best(g.lines, (l) => l.total?.under, (v) => v.price);
+function GameCard({ g, book }: { g: Game; book: BookId }) {
+  const ml = { h: best(g.lines, (l) => l.ml?.home, (v) => v, book), a: best(g.lines, (l) => l.ml?.away, (v) => v, book) };
+  const sp = { h: best(g.lines, (l) => l.spread?.home, (v) => v.price, book), a: best(g.lines, (l) => l.spread?.away, (v) => v.price, book) };
+  const ov = best(g.lines, (l) => l.total?.over, (v) => v.price, book);
+  const un = best(g.lines, (l) => l.total?.under, (v) => v.price, book);
   const match = `${g.away.abbr} @ ${g.home.abbr}`;
   const pt = (n?: number) => (n === undefined ? "" : n > 0 ? `+${n}` : `${n}`);
   const win = g.model ?? marketWinProb(g.lines);

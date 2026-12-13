@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueries, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { RefreshCw, SlidersHorizontal, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { DataNotice, Empty, LeagueTabs, OddsButton, PageHeader, Pills, DayPicker, ResultBadge } from "@/components/app/ui";
+import { DataNotice, Empty, LeagueTabs, BookTabs, OddsButton, PageHeader, Pills, DayPicker, ResultBadge } from "@/components/app/ui";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { fmtDay, fmtTime, todayISO } from "@/lib/dates";
@@ -11,7 +11,7 @@ import { insight, type Insight } from "@/lib/prop-insight";
 import { InsightBadges } from "@/components/app/insight-badges";
 import { formatAmerican } from "@/lib/odds-math";
 import { logQuery, propsQuery, teamTableQuery } from "@/lib/props-queries";
-import { bookName, LEAGUES, type LeagueId } from "@/lib/sports";
+import { bookName, LEAGUES, type BookId, type LeagueId } from "@/lib/sports";
 import type { LiveProp } from "@/lib/stats.server";
 
 const isLeague = (v: unknown): v is LeagueId => LEAGUES.some((l) => l.id === v);
@@ -50,10 +50,10 @@ function PropsPage() {
   const [minHit, setMinHit] = useState("0");
   const [sort, setSort] = useState<Sort>("score");
   const [markets, setMarkets] = useState<string[]>([]);
-  const [books, setBooks] = useState<string[]>([]);
+  const [book, setBook] = useState<BookId>("fanduel");
+  const books = [book]; // single sportsbook — never mix FD + DK prices
   const allMarkets = [...new Set(data.props.map((p) => p.market))];
-  const allBooks = [...new Set(data.props.flatMap((p) => p.books.map((b) => b.book)))];
-  const [shown, setShown] = useState(60);
+    const [shown, setShown] = useState(60);
   const visible = useMemo(() => new Set(data.props.filter((p) => (game === "all" || p.matchup === game) && `${p.player} ${p.market}`.toLowerCase().includes(q.toLowerCase())).slice(0, minHit === "0" ? shown : Math.max(shown, 200)).map((p) => p.id)), [data.props, game, q, shown, minHit]);
   const logs = useQueries({ queries: data.props.map((p) => ({ ...logQuery(p.league, p.player, p.marketKey), enabled: !p.history && !!p.marketKey && visible.has(p.id) })) });
   const rows = data.props.map((p, i) => {
@@ -72,13 +72,13 @@ function PropsPage() {
   const list = rows
     .filter(({ p }) => game === "all" || p.matchup === game)
     .filter(({ p }) => `${p.player} ${p.market}`.toLowerCase().includes(q.toLowerCase()))
-    .filter(({ p, i }) => (p.projection || i.quote) && (!plusOnly || (i.quote?.price ?? -Infinity) > 0) && (markets.length === 0 || markets.includes(p.market)))
+    .filter(({ p, i }) => (p.projection || (i.quote && i.quote.book === book)) && (!plusOnly || (i.quote?.price ?? -Infinity) > 0) && (markets.length === 0 || markets.includes(p.market)))
     .filter((r) => (!hotOnly || r.i.heat === "hot") && (!favOnly || r.i.grade === "favorable") && (!plusEv || (r.i.model?.ev ?? -1) > 0) && (minHit === "0" || (hitOf(r) ?? 0) >= Number(minHit)))
     .sort((a, b) => sort === "score" ? (b.i.model?.score ?? -1) - (a.i.model?.score ?? -1)
       : sort === "hit" ? (hitOf(b) ?? -1) - (hitOf(a) ?? -1)
       : sort === "odds" ? (b.i.quote?.price ?? -9999) - (a.i.quote?.price ?? -9999)
       : a.p.commence.localeCompare(b.p.commence));
-  const active = [plusOnly, hotOnly, favOnly, plusEv, minHit !== "0"].filter(Boolean).length + markets.length + books.length;
+  const active = [plusOnly, hotOnly, favOnly, plusEv, minHit !== "0"].filter(Boolean).length + markets.length + 1;
   const loadingCount = logs.filter((l) => l.isFetching).length;
   const qc = useQueryClient();
   const [pulling, setPulling] = useState(false);
@@ -89,13 +89,18 @@ function PropsPage() {
       await qc.refetchQueries({ queryKey: ["playerlog", league], predicate: (q) => q.state.status === "error" || !q.state.data });
     } finally { setPulling(false); }
   };
-  const reset = () => { setPlusOnly(false); setHotOnly(false); setFavOnly(false); setPlusEv(false); setMinHit("0"); setMarkets([]); setBooks([]); };
+  const reset = () => { setPlusOnly(false); setHotOnly(false); setFavOnly(false); setPlusEv(false); setMinHit("0"); setMarkets([]); setBook("fanduel"); };
   const leagueLabel = LEAGUES.find((l) => l.id === league)?.label;
   const chip = (on: boolean) => `rounded-full border px-3 py-1 text-sm font-bold ${on ? "border-primary bg-primary text-primary-foreground" : ""}`;
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>, v: string) => set((x) => (x.includes(v) ? x.filter((y) => y !== v) : [...x, v]));
   return (
     <>
-      <PageHeader title="Props" right={<DataNotice live={data.live} error={data.error} />}><LeagueTabs value={league} onChange={(l) => navigate({ to: ".", search: (prev) => ({ ...prev, league: l }) })} /></PageHeader>
+      <PageHeader title="Props" right={<DataNotice live={data.live} error={data.error} />}>
+        <LeagueTabs value={league} onChange={(l) => navigate({ to: ".", search: (prev) => ({ ...prev, league: l }) })} />
+        <div className="mt-2">
+          <BookTabs value={book} onChange={setBook} />
+        </div>
+      </PageHeader>
       <div className="mx-auto max-w-6xl px-4">
         <div className="sticky top-0 z-30 -mx-4 space-y-3 border-b bg-background/90 px-4 py-3 backdrop-blur md:top-14">
           <DayPicker value={day || todayISO()} onChange={(d) => { setGame("all"); navigate({ to: ".", search: (prev) => ({ ...prev, day: d }) }); }} />
@@ -133,7 +138,7 @@ function PropsPage() {
             <div><p className="mb-2 text-sm font-bold">Sort by</p><div className="flex flex-wrap gap-2">{([["score", "Edgeline score"], ["hit", "Hit rate"], ["odds", "Best odds"], ["time", "Start time"]] as const).map(([k, l]) => <button key={k} onClick={() => setSort(k)} className={chip(sort === k)}>{l}</button>)}</div></div>
             <div><p className="mb-2 text-sm font-bold">Minimum hit rate (L{range})</p><div className="flex flex-wrap gap-2">{["0", "60", "70", "80", "100"].map((v) => <button key={v} onClick={() => setMinHit(v)} className={chip(minHit === v)}>{v === "0" ? "Any" : v === "100" ? "100%" : `${v}%+`}</button>)}</div></div>
             <div><p className="mb-2 text-sm font-bold">Markets</p><div className="flex flex-wrap gap-2">{allMarkets.map((m) => <button key={m} onClick={() => toggle(setMarkets, m)} className={chip(markets.includes(m))}>{m}</button>)}</div></div>
-            <div><p className="mb-2 text-sm font-bold">Sportsbooks</p><div className="flex flex-wrap gap-2">{allBooks.map((b) => <button key={b} onClick={() => toggle(setBooks, b)} className={chip(books.includes(b))}>{bookName(b)}</button>)}</div></div>
+            <div><p className="mb-2 text-sm font-bold">Sportsbook</p><p className="text-xs text-muted-foreground">Use the FanDuel / DraftKings tabs above. Odds stay on one book only.</p></div>
             <label className="flex items-center justify-between text-sm font-bold">Hot streaks only<Switch checked={hotOnly} onCheckedChange={setHotOnly} /></label>
             <label className="flex items-center justify-between text-sm font-bold">Favorable matchups only<Switch checked={favOnly} onCheckedChange={setFavOnly} /></label>
             <label className="flex items-center justify-between text-sm font-bold">Positive EV only<Switch checked={plusEv} onCheckedChange={setPlusEv} /></label>

@@ -22,3 +22,21 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+
+## Live odds (FanDuel / DraftKings) & school networks
+
+The browser **never** calls FanDuel or DraftKings. Scrapers run on the **server** only.
+
+- Use the **FanDuel** / **DraftKings** tabs on Games and Props — odds are **not mixed**.
+- If you run `npm run dev` on a school laptop and the board stays empty, the **school network** is blocking outbound requests to sportsbook APIs from that machine.
+- Fix: deploy the app (Vercel, Railway, a VPS) so scrapes run in the cloud, **or** set a proxy the server can use:
+
+```bash
+export SCRAPER_PROXY=http://127.0.0.1:7890   # any HTTP proxy that can reach the books + ESPN
+npm run dev
+
+# Proxy applies to FanDuel, DraftKings, and all ESPN stats calls (scoreboard, injuries, gamelogs).
+```
+
+Your laptop only needs to reach **your app’s URL**.

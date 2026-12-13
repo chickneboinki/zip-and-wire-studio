@@ -3,7 +3,7 @@ import { CalendarDays, Check, Plus } from "lucide-react";
 import { dayRange } from "@/lib/dates";
 import type { ReactNode } from "react";
 import { formatAmerican } from "@/lib/odds-math";
-import { LEAGUES, bookName, type LeagueId } from "@/lib/sports";
+import { LEAGUES, LIVE_BOOKS, bookName, type BookId, type LeagueId } from "@/lib/sports";
 import { usePicks } from "@/lib/picks";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +17,25 @@ export function PageHeader({ title, children, right }: { title: string; children
         </div>
         {children && <div className="mt-4">{children}</div>}
       </div>
+    </div>
+  );
+}
+
+export function BookTabs({ value, onChange }: { value: BookId; onChange: (b: BookId) => void }) {
+  return (
+    <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+      {LIVE_BOOKS.map((b) => (
+        <button
+          key={b.id}
+          onClick={() => onChange(b.id)}
+          className={cn(
+            "shrink-0 rounded-full border px-4 py-1.5 text-sm font-bold transition-colors",
+            value === b.id ? "border-ink bg-ink text-ink-foreground" : "border-transparent bg-card/70 text-foreground hover:bg-card",
+          )}
+        >
+          {b.name}
+        </button>
+      ))}
     </div>
   );
 }

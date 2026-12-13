@@ -12,6 +12,9 @@ import { InsightBadges } from "@/components/app/insight-badges";
 import { formatAmerican } from "@/lib/odds-math";
 import { logQuery, propsQuery, teamTableQuery } from "@/lib/props-queries";
 import { bookName, LEAGUES, type BookId, type LeagueId } from "@/lib/sports";
+import { sportsLiveQuery } from "@/lib/live-queries";
+import { activeProp, matchingGame, boxStat, propProgress } from "@/lib/live-props";
+import type { GameStatus } from "@/lib/sports";
 import type { LiveProp } from "@/lib/stats.server";
 
 const isLeague = (v: unknown): v is LeagueId => LEAGUES.some((l) => l.id === v);
@@ -20,7 +23,9 @@ type Sort = "score" | "hit" | "odds" | "time";
 const rangeKey = { "5": "l5", "10": "l10", "20": "l20" } as const;
 
 export const Route = createFileRoute("/props/")({
-  validateSearch: (s: Record<string, unknown>): { league?: LeagueId; day?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { league?: LeagueId; day?: string; liveOnly?: boolean; milestones?: boolean } => ({
+    ...(s["liveOnly"] === true ? { liveOnly: true } : {}),
+    ...(s["milestones"] === true ? { milestones: true } : {}),
     ...(isLeague(s["league"]) ? { league: s["league"] } : {}),
     ...(typeof s["day"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s["day"]) ? { day: s["day"] } : {}),
   }),
@@ -33,9 +38,10 @@ export const Route = createFileRoute("/props/")({
 });
 
 function PropsPage() {
-  const { league = "nba", day = "" } = Route.useSearch();
+  const { league = "nba", day = "", liveOnly = false, milestones = false } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { data } = useSuspenseQuery(propsQuery(league, day));
+  const { data: liveData } = useQuery(sportsLiveQuery(league, day || todayISO()));
   const [game, setGame] = useState("all");
   const matchups = [...new Set(data.props.map((p) => p.matchup))];
   const { data: table = [] } = useQuery(teamTableQuery(league));
@@ -66,13 +72,16 @@ function PropsPage() {
       return sc(u) > sc(o) ? { s: "Under", i: u } : { s: "Over", i: o };
     };
     const { s: rowSide, i: ins } = pick();
-    return { p, side: rowSide, values: (log?.games ?? []).map((g) => g.value), loading: !p.history && visible.has(p.id) && (logs[i]?.isFetching ?? false), i: ins };
+    const currentGame = matchingGame(liveData?.games ?? [], p);
+    const actual = boxStat(liveData?.boxes[currentGame?.id ?? ""]?.[p.player], p.marketKey);
+    return { p, status: currentGame?.status, actual, side: rowSide, values: (log?.games ?? []).map((g) => g.value), loading: !p.history && visible.has(p.id) && (logs[i]?.isFetching ?? false), i: ins };
   });
-  const hitOf = (r: (typeof rows)[number]) => r.i.rates[rangeKey[range]];
+  const hitOf = (r: (typeof rows)[number]) => milestones ? milestoneRate(r.values, suggestedMilestone(r.p.line, r.p.alts).line, Number(range)) : r.i.rates[rangeKey[range]];
   const list = rows
+    .filter(({ p, status }) => !p.result && activeProp(status?.state, liveOnly) && (!milestones || (book === "fanduel" && !!p.alts?.length)))
     .filter(({ p }) => game === "all" || p.matchup === game)
     .filter(({ p }) => `${p.player} ${p.market}`.toLowerCase().includes(q.toLowerCase()))
-    .filter(({ p, i }) => (p.projection || (i.quote && i.quote.book === book)) && (!plusOnly || (i.quote?.price ?? -Infinity) > 0) && (markets.length === 0 || markets.includes(p.market)))
+    .filter(({ p, i }) => (milestones || p.projection || (i.quote && i.quote.book === book)) && (!plusOnly || (i.quote?.price ?? -Infinity) > 0) && (markets.length === 0 || markets.includes(p.market)))
     .filter((r) => (!hotOnly || r.i.heat === "hot") && (!favOnly || r.i.grade === "favorable") && (!plusEv || (r.i.model?.ev ?? -1) > 0) && (minHit === "0" || (hitOf(r) ?? 0) >= Number(minHit)))
     .sort((a, b) => sort === "score" ? (b.i.model?.score ?? -1) - (a.i.model?.score ?? -1)
       : sort === "hit" ? (hitOf(b) ?? -1) - (hitOf(a) ?? -1)
@@ -89,7 +98,7 @@ function PropsPage() {
       await qc.refetchQueries({ queryKey: ["playerlog", league], predicate: (q) => q.state.status === "error" || !q.state.data });
     } finally { setPulling(false); }
   };
-  const reset = () => { setPlusOnly(false); setHotOnly(false); setFavOnly(false); setPlusEv(false); setMinHit("0"); setMarkets([]); setBook("fanduel"); };
+  const reset = () => { navigate({ to: ".", search: (prev) => ({ ...prev, liveOnly: false, milestones: false }) }); setPlusOnly(false); setHotOnly(false); setFavOnly(false); setPlusEv(false); setMinHit("0"); setMarkets([]); setBook("fanduel"); };
   const leagueLabel = LEAGUES.find((l) => l.id === league)?.label;
   const chip = (on: boolean) => `rounded-full border px-3 py-1 text-sm font-bold ${on ? "border-primary bg-primary text-primary-foreground" : ""}`;
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>, v: string) => set((x) => (x.includes(v) ? x.filter((y) => y !== v) : [...x, v]));
@@ -117,6 +126,8 @@ function PropsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Pills items={[{ id: "All", label: "All" }, { id: "Over", label: "Over" }, { id: "Under", label: "Under" }]} value={side} onChange={setSide} />
             <Pills items={[{ id: "5", label: "L5" }, { id: "10", label: "L10" }, { id: "20", label: "L20" }]} value={range} onChange={setRange} />
+            <button onClick={() => navigate({ to: ".", search: (prev) => ({ ...prev, liveOnly: !liveOnly }) })} className={chip(liveOnly)}>Live games only</button>
+            <button onClick={() => navigate({ to: ".", search: (prev) => ({ ...prev, milestones: !milestones }) })} className={chip(milestones)}>Milestones only</button>
             <button onClick={() => setHotOnly((v) => !v)} className={chip(hotOnly)}>🔥 Hot</button>
             <button onClick={() => setFavOnly((v) => !v)} className={chip(favOnly)}>Favorable matchup</button>
             <button onClick={() => setPlusEv((v) => !v)} className={chip(plusEv)}>+EV</button>
@@ -124,9 +135,10 @@ function PropsPage() {
             <button onClick={() => { const on = !(minHit === "100" && range === "10"); setRange("10"); setMinHit(on ? "100" : "0"); }} className={chip(minHit === "100" && range === "10")}>💯 L10</button>
           </div>
         </div>
+        <p className="pt-3 text-xs text-muted-foreground">{liveData?.available ? "Live status and stats refresh every minute. Ended-game props are hidden." : "Live status unavailable — completed games cannot be verified yet."} Live-game prices below may be saved pregame lines, not confirmed in-play offers. L5/L10 describe past games, not a live win chance.</p>
         {loadingCount > 0 && <p className="pt-3 text-xs font-bold text-muted-foreground">Crunching game logs… {loadingCount} left</p>}
         {list.length === 0 ? <Empty title={`There are currently no active player props for ${leagueLabel} matching your filters`} /> : (
-          <div className="grid gap-3 py-4 lg:grid-cols-2">{list.slice(0, shown).map(({ p, i, loading, values, side: s }) => <PropCard key={p.id} p={p} side={s} range={range} i={i} loading={loading} day={day} values={values} />)}</div>
+          <div className="grid gap-3 py-4 lg:grid-cols-2">{list.slice(0, shown).map(({ p, i, loading, values, status, actual, side: s }) => <PropCard key={p.id} p={p} side={s} range={range} i={i} loading={loading} day={day} values={values} status={status} actual={actual} milestones={milestones} />)}</div>
         )}
         {list.length > shown && <button onClick={() => setShown((n) => n + 60)} className="mb-4 w-full rounded-xl border py-2.5 text-sm font-bold">Show more ({list.length - shown} left)</button>}
         <p className="pb-6 text-xs text-muted-foreground">{data.live ? "Lines from The Odds API. Hit rates, streaks and defense ranks from real games (ESPN). Edgeline score blends recent hit rate with the books' no-vig price, adjusted for matchup." : "Season-average projections use current ESPN rosters and stats; sample lines are clearly labeled and are not sportsbook prices."}</p>
@@ -135,6 +147,8 @@ function PropsPage() {
         <SheetContent className="overflow-y-auto">
           <SheetHeader><SheetTitle>Current filters</SheetTitle></SheetHeader>
           <div className="space-y-6 px-4 pb-6">
+            <label className="flex items-center justify-between text-sm font-bold">Live games only<Switch checked={liveOnly} onCheckedChange={(v) => navigate({ to: ".", search: (prev) => ({ ...prev, liveOnly: v }) })} /></label>
+            <label className="flex items-center justify-between text-sm font-bold">Milestones only<Switch checked={milestones} onCheckedChange={(v) => navigate({ to: ".", search: (prev) => ({ ...prev, milestones: v }) })} /></label>
             <div><p className="mb-2 text-sm font-bold">Sort by</p><div className="flex flex-wrap gap-2">{([["score", "Edgeline score"], ["hit", "Hit rate"], ["odds", "Best odds"], ["time", "Start time"]] as const).map(([k, l]) => <button key={k} onClick={() => setSort(k)} className={chip(sort === k)}>{l}</button>)}</div></div>
             <div><p className="mb-2 text-sm font-bold">Minimum hit rate (L{range})</p><div className="flex flex-wrap gap-2">{["0", "60", "70", "80", "100"].map((v) => <button key={v} onClick={() => setMinHit(v)} className={chip(minHit === v)}>{v === "0" ? "Any" : v === "100" ? "100%" : `${v}%+`}</button>)}</div></div>
             <div><p className="mb-2 text-sm font-bold">Markets</p><div className="flex flex-wrap gap-2">{allMarkets.map((m) => <button key={m} onClick={() => toggle(setMarkets, m)} className={chip(markets.includes(m))}>{m}</button>)}</div></div>
@@ -151,15 +165,17 @@ function PropsPage() {
   );
 }
 
-function PropCard({ p, side, range, i, loading, day, values }: { p: LiveProp; side: Side; range: Range; i: Insight; loading: boolean; day: string; values: number[] }) {
+function PropCard({ p, side, range, i, loading, day, values, status, actual, milestones }: { status: GameStatus | undefined; actual: number | null; milestones: boolean; p: LiveProp; side: Side; range: Range; i: Insight; loading: boolean; day: string; values: number[] }) {
   const quote = i.quote;
-  if (!quote && !p.projection) return null;
+  if (!milestones && !quote && !p.projection) return null;
   const pct = i.rates[rangeKey[range]];
   const ev = i.model?.ev;
   return (
-    <Link to="/props/$id" params={{ id: p.id }} search={{ league: p.league, side, ...(day ? { day } : {}) }} className={`rounded-2xl border bg-card p-3 shadow-card transition-colors hover:border-primary ${p.line > 0.5 ? "grid grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)] gap-3" : "block"}`}>
+    <Link to="/props/$id" params={{ id: p.id }} search={{ league: p.league, side, ...(day ? { day } : {}) }} className={`rounded-2xl border bg-card p-3 shadow-card transition-colors hover:border-primary ${!milestones && p.line > 0.5 ? "grid grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)] gap-3" : "block"}`}>
       <div className="min-w-0">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+      <p className="mb-2 text-xs font-bold">{status?.state === "in" ? `LIVE · ${status.detail}` : status?.state === "pre" ? "Scheduled" : "Status unavailable"}</p>
+      {status?.state === "in" && <p className="mb-2 text-sm font-bold text-primary">{propProgress(actual, milestones ? suggestedMilestone(p.line, p.alts).line : p.line, milestones ? "Milestone" : side)}</p>}
+      {!milestones && <><div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
         <span className="grid size-11 place-items-center rounded-full bg-hero font-display font-black">{p.player.split(" ").map((x) => x[0]).join("").slice(0, 3)}</span>
         <div className="min-w-0"><p className="truncate font-extrabold">{p.player} – {p.market}</p><p className="text-sm text-muted-foreground">{side} {p.line} · {p.matchup}</p></div>
         {quote ? <OddsButton id={`prop-${p.id}-${side}`} label={`${p.player} ${side} ${p.line} ${p.market}`} detail={p.matchup} price={quote.price} book={quote.book} /> : <span className="rounded-md border px-2 py-1 text-xs font-extrabold text-muted-foreground">Projection</span>}
@@ -171,10 +187,11 @@ function PropCard({ p, side, range, i, loading, day, values }: { p: LiveProp; si
         <span>L{range} {loading ? "…" : pct === null ? "—" : <span className={pct >= 60 ? "text-success" : "text-foreground"}>{pct}%</span>}</span>
         <span>Score {i.model ? <span className={i.model.score >= 60 ? "text-success" : "text-foreground"}>{i.model.score}</span> : "—"}</span>
         <span>EV {ev === null || ev === undefined ? "—" : <span className={ev > 0 ? "text-success" : "text-foreground"}>{ev > 0 ? "+" : ""}{(ev * 100).toFixed(1)}%</span>}</span>
+      </div></>}
+      {milestones && <p className="font-extrabold">{p.player} · {p.market} · {p.matchup}</p>}
       </div>
-      </div>
-      {p.line > 0.5 && <AltSide p={p} range={range} values={values} loading={loading} />}
-      {quote && <p className="sr-only">Best price {formatAmerican(quote.price)} at {bookName(quote.book)}</p>}
+      {(milestones || p.line > 0.5) && <AltSide p={p} range={range} values={values} loading={loading} />}
+      {!milestones && quote && <p className="sr-only">Best price {formatAmerican(quote.price)} at {bookName(quote.book)}</p>}
     </Link>
   );
 }

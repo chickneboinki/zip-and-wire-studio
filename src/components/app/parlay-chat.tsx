@@ -17,11 +17,12 @@ export function ParlayChat() {
   const [day, setDay] = useState(todayISO());
   const [leagues, setLeagues] = useState<LeagueId[]>(["nba", "nfl"]);
   const [ask, setAsk] = useState("");
+  const [liveOnly, setLiveOnly] = useState(false);
   const [stake, setStake] = useState(10);
   const [chat, setChat] = useState<{ ask: string; res: ParlayResult }[]>([]);
   const fn = useServerFn(makeParlay);
-  const m = useMutation({ mutationFn: (v: { ask: string; leagues: LeagueId[]; day: string; stake: number }) => fn({ data: v }), onSuccess: (res, v) => setChat((c) => [...c, { ask: v.ask, res }]) });
-  const send = (text: string) => { const t = text.trim(); if (!t || m.isPending || leagues.length === 0) return; setAsk(""); m.mutate({ leagues, day, ask: t, stake }); };
+  const m = useMutation({ mutationFn: (v: { ask: string; leagues: LeagueId[]; day: string; stake: number; liveOnly: boolean }) => fn({ data: v }), onSuccess: (res, v) => setChat((c) => [...c, { ask: v.ask, res }]) });
+  const send = (text: string) => { const t = text.trim(); if (!t || m.isPending || leagues.length === 0) return; setAsk(""); m.mutate({ leagues, day, ask: t, stake, liveOnly }); };
   const toggle = (l: LeagueId) => setLeagues((x) => (x.includes(l) ? x.filter((y) => y !== l) : [...x, l]));
   const chip = (on: boolean) => `shrink-0 rounded-full border px-3 py-1 text-xs font-bold ${on ? "border-primary bg-primary text-primary-foreground" : ""}`;
   return (
@@ -31,6 +32,8 @@ export function ParlayChat() {
         <div className="fixed inset-x-2 bottom-20 z-50 flex max-h-[80vh] flex-col overflow-hidden rounded-2xl border bg-background shadow-2xl sm:inset-x-auto sm:right-4 sm:w-[26rem] md:bottom-6">
           <div className="flex items-center justify-between border-b px-4 py-3"><p className="flex items-center gap-2 font-display font-black"><Sparkles className="size-4 text-primary" />Parlay AI</p><button onClick={() => setOpen(false)} aria-label="Close parlay builder"><X className="size-4" /></button></div>
           <div className="space-y-2 border-b px-4 py-3">
+            <label className="flex items-center gap-2 text-xs font-bold"><input type="checkbox" checked={liveOnly} onChange={(e) => setLiveOnly(e.target.checked)} />Live games only</label>
+            {liveOnly && <p className="text-xs text-muted-foreground">Only verified in-play prices qualify. If the feed cannot confirm them, no slip is generated.</p>}
             <DayPicker value={day} onChange={setDay} />
             <div className="no-scrollbar flex gap-2 overflow-x-auto">{LEAGUES.map((l) => <button key={l.id} onClick={() => toggle(l.id)} className={chip(leagues.includes(l.id))}>{l.label}</button>)}</div>
             <label className="flex items-center gap-2 text-xs font-bold">Bet $<input type="number" min={1} value={stake} onChange={(e) => setStake(Math.max(1, Number(e.target.value) || 1))} className="w-20 rounded-md border bg-card px-2 py-1" /></label>

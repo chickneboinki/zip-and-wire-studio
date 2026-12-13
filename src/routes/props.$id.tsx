@@ -7,6 +7,9 @@ import { useState } from "react";
 import { OddsButton, Pills } from "@/components/app/ui";
 import { hitRate, type Side } from "@/lib/props-math";
 import { bookName, LEAGUES, type LeagueId } from "@/lib/sports";
+import { sportsLiveQuery } from "@/lib/live-queries";
+import { matchingGame, boxStat, propProgress } from "@/lib/live-props";
+import { todayISO } from "@/lib/dates";
 import { logQuery, propsQuery, teamTableQuery } from "@/lib/props-queries";
 
 const isLeague = (v: unknown): v is LeagueId => LEAGUES.some((l) => l.id === v);
@@ -35,12 +38,16 @@ function PropPage() {
   const { id } = Route.useParams();
   const { league = "nba", side: initial = "Over", day = "" } = Route.useSearch();
   const { data } = useSuspenseQuery(propsQuery(league, day));
+  const { data: liveData } = useQuery(sportsLiveQuery(league, day || todayISO()));
   const p = data.props.find((x) => x.id === id);
   const { data: remoteLog } = useQuery({ ...logQuery(league, p?.player ?? "", p?.marketKey ?? ""), enabled: !!p && !p.history });
   const [n, setN] = useState<"5" | "10" | "20">("10");
   const [side, setSide] = useState<Side>(initial);
   const { data: table = [] } = useQuery(teamTableQuery(league));
-  if (!p) return null;
+  if (!p) return <p className="p-10">This prop is no longer available.</p>;
+  const current = matchingGame(liveData?.games ?? [], p);
+  if (current?.status?.state === "post") return <div className="p-10"><p>FINAL · This game has ended. Its props are no longer active.</p><Link to="/props" search={{ league }}>Back to props</Link></div>;
+  const actual = boxStat(liveData?.boxes[current?.id ?? ""]?.[p.player], p.marketKey);
   const log = p.history ? { team: p.team ?? "", position: p.position ?? "", games: p.history } : remoteLog;
   const ins = insight(p, side, log, table);
   const quote = side === "Over" ? p.over : p.under;
@@ -60,6 +67,8 @@ function PropPage() {
         <p className="text-sm text-muted-foreground">{log?.team ? `${log.team} · ` : ""}{p.matchup} · {p.market}</p>
       </div></div>
       <div className="mx-auto max-w-4xl space-y-6 px-4 py-6">
+        <p className="text-sm font-bold">{current?.status?.state === "in" ? `LIVE · ${current.status.detail} · ${propProgress(actual, p.line, side)}` : current?.status?.state === "pre" ? "Scheduled" : "Live status unavailable"}</p>
+        {current?.status?.state === "in" && <p className="text-xs text-muted-foreground">Historical hit rates and saved odds are not a verified live offer or live win probability.</p>}
         <Pills items={[{ id: "Over", label: `Over ${p.line}` }, { id: "Under", label: `Under ${p.line}` }]} value={side} onChange={setSide} />
         {quote ? <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-2xl bg-ink p-4 text-ink-foreground">
           <div><p className="font-display text-xl font-extrabold">{p.market} {side} {p.line}</p><p className="text-sm opacity-70">Best price at {bookName(quote.book)}</p></div>

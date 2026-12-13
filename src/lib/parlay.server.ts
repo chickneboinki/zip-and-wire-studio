@@ -14,6 +14,9 @@ const PROPS_PER_LEAGUE = 60;
 type ContextLeg = ParlayLeg & { context?: string; playerContext?: string };
 
 
+import { espnGames } from "./odds.server";
+import { matchingGame } from "./live-props";
+
 async function candidates(leagues: LeagueId[], day: string): Promise<ContextLeg[]> {
   const out: ContextLeg[] = [];
   await Promise.all(leagues.map(async (league) => {
@@ -25,7 +28,7 @@ async function candidates(leagues: LeagueId[], day: string): Promise<ContextLeg[
       return `${context.get(`${away}|${home}`) ?? "Matchup/weather data unavailable"}\nCurrent ESPN injury report: ${injuryText}`;
     };
     for (const game of g?.games ?? []) {
-      if (game.status?.state === "post") continue;
+      if (game.status?.state !== "pre" || Date.parse(game.commence) <= Date.now()) continue;
       const ml = game.lines.find((l) => l.ml)?.ml;
       if (!ml) continue;
       for (const side of ["home", "away"] as const) {
@@ -34,7 +37,8 @@ async function candidates(leagues: LeagueId[], day: string): Promise<ContextLeg[
         out.push({ id: `ml:${game.id}:${side}`, league, kind: "moneyline", label: `${team.name} ML`, detail: `${game.away.abbr} @ ${game.home.abbr}`, price: ml[side], prob, context: gameContext(game.away.name, game.home.name) });
       }
     }
-    const open = (p?.props ?? []).filter((x) => !x.result);
+    const board = await espnGames(league, day).catch(() => null);
+    const open = (p?.props ?? []).filter((x) => !x.result && !x.projection && matchingGame(board ?? [], x)?.status?.state === "pre" && Date.parse(x.commence) > Date.now());
     const props = [...open.filter((x) => x.alts?.length), ...open.filter((x) => !x.alts?.length)].slice(0, PROPS_PER_LEAGUE);
     // Three player lookups at a time to keep ESPN requests within the worker's connection budget.
     for (let offset = 0; offset < props.length; offset += 3) await Promise.all(props.slice(offset, offset + 3).map(async (x) => {
@@ -72,7 +76,12 @@ async function candidates(leagues: LeagueId[], day: string): Promise<ContextLeg[
 
 export type ParlayResult = { legs: ParlayLeg[]; note: string; stake: number; payout: number; odds: number; chance: number; error?: string };
 
-export async function buildParlay(leagues: LeagueId[], day: string, ask: string, stake: number): Promise<ParlayResult> {
+export async function buildParlay(leagues: LeagueId[], day: string, ask: string, stake: number, liveOnly = false): Promise<ParlayResult> {
+  if (liveOnly || /\blive\s+(bet|parlay|game)|in[- ]play/i.test(ask)) {
+    const boards = await Promise.all(leagues.map((l) => espnGames(l, day).catch(() => null)));
+    const live = boards.flatMap((b) => b ?? []).filter((g) => g.status?.state === "in");
+    return { legs: [], stake, payout: 0, odds: 0, chance: 0, note: live.length ? `Live games: ${live.map((g) => `${g.away.abbr} @ ${g.home.abbr} (${g.status?.detail})`).join("; ")}. No verified open in-play prices are available from the current feed. Saved pregame odds and L5/L10 rates cannot establish a live betting edge, so no live slip was generated. Check current offers in your sportsbook.` : "No live games could be verified for your selected sports and day. No live slip was generated." };
+  }
   const all = await candidates(leagues, day);
   // Mixed asks (mentioning moneylines, or milestones only "for props") keep every bet type; strict filters only on explicit "only" phrasing.
   const mixed = /money\s*lines?|\bml\b|mix(ed)?/i.test(ask);

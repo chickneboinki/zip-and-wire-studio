@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
+  ClientOnly,
   Link,
   useSearch,
   createRootRouteWithContext,
@@ -137,7 +138,7 @@ function RootComponent() {
         <Outlet />
       </div>
       <BottomNav />
-      <ParlayChat />
+      <ClientOnly><ParlayChat /></ClientOnly>
     </QueryClientProvider>
   );
 }

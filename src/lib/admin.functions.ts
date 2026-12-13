@@ -20,7 +20,7 @@ export const adminSync = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ key: z.string().max(200), day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), league: z.enum(leagues) }).parse(d))
   .handler(async ({ data }) => {
     checkKey(data.key);
-    const { writeSnapshot } = await import("./snapshots.server");
+    const { writeSnapshot, readSnapshot } = await import("./snapshots.server");
     const { loadGames } = await import("./odds.server");
     const { loadProps, loadTrends } = await import("./stats.server");
     const [games, props, trends] = await Promise.allSettled([
@@ -33,11 +33,16 @@ export const adminSync = createServerFn({ method: "POST" })
     if (props.status === "fulfilled") {
       const { groupProps } = await import("./props-group");
       const list = groupProps(props.value.props);
+      const previous = await readSnapshot<{ props: typeof list }>("props", data.league, data.day);
+      for (const p of list) {
+        const old = previous?.props.find((x) => x.player === p.player && x.marketKey === p.marketKey && x.home === p.home && x.away === p.away);
+        if (old?.history?.length && !p.history?.length) { p.history = old.history; if (old.team) p.team = old.team; if (old.position) p.position = old.position; }
+      }
       await writeSnapshot("props", data.league, data.day, { ...props.value, props: list });
       saved.push("props");
     }
     if (trends.status === "fulfilled") { await writeSnapshot("trends", data.league, data.day, trends.value); saved.push("trends"); }
-    return { league: data.league, saved };
+    return { league: data.league, saved, failed: [games.status === "rejected" ? "games" : "", props.status === "rejected" ? "props" : "", trends.status === "rejected" ? "trends" : ""].filter(Boolean) };
   });
 
 // Fills ESPN game logs into the saved props a few at a time, so each call stays under the server's outbound-request limit.
@@ -46,17 +51,20 @@ export const adminFillStats = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     checkKey(data.key);
     const { readSnapshot, writeSnapshot } = await import("./snapshots.server");
+    const { historyComplete } = await import("./live-props");
     const { loadPlayerLog } = await import("./stats.server");
     type P = { player: string; marketKey: string; history?: unknown; team?: string; position?: string };
     const snap = await readSnapshot<{ props: P[] }>("props", data.league, data.day);
     const list = snap?.props ?? [];
-    const end = Math.min(list.length, data.start + 10);
+    if (!snap) throw new Error("No saved props found; sync odds first.");
+    const end = Math.min(list.length, data.start + 4);
     let filled = 0;
-    await Promise.all(list.slice(data.start, end).map(async (p) => {
-      if (p.history || !p.marketKey) return;
+    for (const p of list.slice(data.start, end)) {
+      if (historyComplete(p.history) || !p.marketKey) continue;
       const log = await loadPlayerLog(data.league, p.player, p.marketKey).catch(() => null);
       if (log?.games.length) { p.history = log.games; p.team = log.team; p.position = log.position; filled++; }
-    }));
+    }
     if (snap && filled) await writeSnapshot("props", data.league, data.day, snap);
-    return { next: end, total: list.length, filled };
+    const missing = list.filter((p) => !historyComplete(p.history)).map((p) => `${p.player} · ${p.marketKey}`);
+    return { next: end, total: list.length, filled, complete: list.length - missing.length, missing };
   });

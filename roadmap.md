@@ -12,3 +12,9 @@
 - [x] FanDuel + DraftKings live scrapers wired (no Odds API key required)
 - [x] Multi-book merge on games + props
 - [x] ESPN scoreboard/status enrichment hardened
+
+## Live sports update
+- [ ] Fresh live/final game status and prop progress; remove ended props.
+- [ ] Live-game and milestone-only filters, with safe live Parlay AI handling.
+- [ ] Complete batched ESPN sync with retries and explicit missing-stat reporting.
+- [ ] Focused checks and save changes.

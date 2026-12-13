@@ -45,8 +45,8 @@ function mapEvent(league: LeagueId, e: OddsApiEvent): Game {
 type EspnBoard = { events?: { id: string; date: string; status?: { period?: number; displayClock?: string; type?: { state?: string; detail?: string; shortDetail?: string } }; competitions?: { competitors?: { homeAway: string; team: { displayName: string; abbreviation: string }; score?: string; records?: { summary: string }[] }[]; odds?: { provider?: { name?: string }; spread?: number; overUnder?: number; homeTeamOdds?: { moneyLine?: number; spreadOdds?: number }; awayTeamOdds?: { moneyLine?: number; spreadOdds?: number }; overOdds?: number; underOdds?: number }[] }[] }[] };
 
 /** Backup when The Odds API is down/out of credits: real schedule + ESPN's posted (DraftKings) lines. */
-async function espnGames(league: LeagueId, day: string): Promise<Game[] | null> {
-  const board = await espn<EspnBoard>(league, `scoreboard?dates=${day.replace(/-/g, "")}`, 5 * 60_000);
+export async function espnGames(league: LeagueId, day: string): Promise<Game[] | null> {
+  const board = await espn<EspnBoard>(league, `scoreboard?dates=${day.replace(/-/g, "")}&limit=1000`, 30_000);
   if (!board) return null;
   if (!board.events?.length) return [];
   return board.events.flatMap((e) => {
@@ -136,6 +136,7 @@ export async function loadGames(league: LeagueId, day: string): Promise<GamesRes
         away: { ...g.away, abbr: b.away.abbr || g.away.abbr, record: b.away.record || g.away.record },
       };
     });
+    for (const b of board ?? []) if (!games.some((g) => teamKey(g) === teamKey(b))) games.push({ ...b, lines: [] });
     return { live: true, games };
   }
 

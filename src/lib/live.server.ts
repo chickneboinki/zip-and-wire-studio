@@ -106,7 +106,7 @@ export async function loadGameLive(league: LeagueId, id: string): Promise<LiveBo
 /** Final box values per player name, keyed by "LABEL" and "group:LABEL" (e.g. "passing:YDS"). */
 export async function loadBoxValues(league: LeagueId, eventId: string): Promise<Map<string, Record<string, number>>> {
   const out = new Map<string, Record<string, number>>();
-  const d = await espn<Summary & { boxscore?: { players?: { statistics?: { name?: string }[] }[] } }>(league, `summary?event=${eventId}`, 10 * 60_000);
+  const d = await espn<Summary & { boxscore?: { players?: { statistics?: { name?: string }[] }[] } }>(league, `summary?event=${eventId}`, 30_000);
   for (const team of d?.boxscore?.players ?? []) {
     for (const group of (team.statistics ?? []) as (NonNullable<NonNullable<NonNullable<Summary["boxscore"]>["players"]>[number]["statistics"]>[number] & { name?: string })[]) {
       const labels = group.labels ?? group.names ?? [];
@@ -115,7 +115,9 @@ export async function loadBoxValues(league: LeagueId, eventId: string): Promise<
         if (!name || row.didNotPlay) continue;
         const rec = out.get(name) ?? {};
         labels.forEach((label, i) => {
-          const n = Number(String(row.stats?.[i] ?? "").split("/")[0]);
+          const cell = row.stats?.[i];
+          if (cell === undefined || cell === null || cell === "" || cell === "--") return;
+          const n = Number(String(cell).split(/[/-]/)[0]);
           if (!Number.isFinite(n)) return;
           if (group.name) rec[`${group.name}:${label}`] = n;
           if (rec[label] === undefined) rec[label] = n;
@@ -127,29 +129,4 @@ export async function loadBoxValues(league: LeagueId, eventId: string): Promise<
   return out;
 }
 
-const BOX_KEYS: Record<string, string[][]> = {
-  player_points: [["PTS"], ["G", "A"]],
-  player_rebounds: [["REB"]],
-  player_assists: [["AST"], ["A"]],
-  player_steals: [["STL"]],
-  player_blocks: [["BLK"]],
-  player_goals: [["G"]],
-  player_shots_on_goal: [["SOG"], ["S"]],
-  player_pass_yds: [["passing:YDS"]],
-  player_rush_yds: [["rushing:YDS"]],
-  player_reception_yds: [["receiving:YDS"]],
-  player_receptions: [["receiving:REC"]],
-  player_strikeouts: [["pitching:K"], ["K"]],
-  player_hits: [["batting:H"], ["H"]],
-  player_rbis: [["batting:RBI"], ["RBI"]],
-  player_shots: [["SH"], ["TSH"]],
-  player_shots_on_target: [["ST"], ["SOT"]],
-};
-/** Actual final stat for a market, or null when the box score doesn't carry it. */
-export function boxStat(rec: Record<string, number> | undefined, marketKey: string): number | null {
-  if (!rec) return null;
-  for (const keys of BOX_KEYS[marketKey] ?? []) {
-    if (keys.every((k) => rec[k] !== undefined)) return keys.reduce((t, k) => t + (rec[k] ?? 0), 0);
-  }
-  return null;
-}
+export { boxStat } from "./live-props";

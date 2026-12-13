@@ -13,7 +13,8 @@ export const gamesQuery = (league: LeagueId, day: string) =>
   queryOptions({ queryKey: ["games", league, day], queryFn: () => getGames({ data: { league, day } }), refetchInterval: 60_000 });
 
 export const Route = createFileRoute("/")({
-  validateSearch: (s: Record<string, unknown>): { league?: LeagueId; day?: string; book?: BookId } => ({
+  validateSearch: (s: Record<string, unknown>): { league?: LeagueId; day?: string; book?: BookId; status?: string } => ({
+    ...(typeof s["status"] === "string" ? { status: s["status"] } : {}),
     ...(isLeague(s["league"]) ? { league: s["league"] } : {}),
     ...(typeof s["day"] === "string" ? { day: s["day"] } : {}),
     ...(isBookId(s["book"]) ? { book: s["book"] } : {}),
@@ -30,6 +31,8 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  errorComponent: () => <p className="p-10">Could not load games.</p>,
+  notFoundComponent: () => <p className="p-10">Game not found.</p>,
   component: GamesPage,
 });
 
@@ -41,7 +44,7 @@ function GamesPage() {
   const book: BookId = search.book ?? "fanduel";
   const { data } = useSuspenseQuery(gamesQuery(league, day));
   const [q, setQ] = useState("");
-  const games = data.games.filter((g) => `${g.home.name} ${g.away.name}`.toLowerCase().includes(q.toLowerCase()));
+  const games = data.games.filter((g) => `${g.home.name} ${g.away.name}`.toLowerCase().includes(q.toLowerCase()) && (!search.status || search.status === "all" || g.status?.state === search.status));
   return (
     <>
       <PageHeader title="Games" right={<DataNotice live={data.live} error={data.error} />}>
@@ -53,6 +56,7 @@ function GamesPage() {
       <div className="mx-auto max-w-6xl px-4">
         <div className="sticky top-0 z-30 -mx-4 space-y-3 border-b bg-background/90 px-4 py-3 backdrop-blur md:top-14">
           <DayPicker value={day} onChange={(d) => navigate({ to: ".", search: (p) => ({ ...p, day: d }) })} />
+          <div className="flex flex-wrap gap-2">{[["all", "All games"], ["pre", "Scheduled"], ["in", "Live"], ["post", "Final"]].map(([id, label]) => <button key={id} onClick={() => navigate({ to: ".", search: (p) => ({ ...p, status: id ?? "all" }) })} className={`rounded-full border px-3 py-1 text-sm font-bold ${(search.status ?? "all") === id ? "bg-primary text-primary-foreground" : ""}`}>{label}</button>)}</div>
           <label className="flex items-center gap-2 rounded-full border bg-card px-4 py-2">
             <Search className="size-4 text-muted-foreground" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search teams…" className="w-full bg-transparent text-sm outline-hidden" />
@@ -82,6 +86,8 @@ function GameCard({ g, book }: { g: Game; book: BookId }) {
   const totalRate = (over: boolean, line?: number) => { if (!f || line === undefined) return null; const o = overRate([...f.home.totals, ...f.away.totals], line); if (o === null) return null; const v = over ? o : 100 - o; return { pct: v, note: `${over ? "Over" : "Under"} hit ${v}% L10` }; };
   return (
     <article className="overflow-hidden rounded-2xl border bg-card shadow-card">
+      <p className="px-4 pt-3 text-xs font-black text-primary">{g.status?.state === "in" ? "LIVE" : g.status?.state === "post" ? "FINAL · Game ended" : g.status?.state === "pre" ? "Scheduled" : "Status unavailable"}</p>
+      {g.status?.state === "in" && <p className="px-4 text-xs text-muted-foreground">Scores are live; listed prices and win estimates may be pregame, not confirmed live offers.</p>}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 p-4">
         <div className="flex min-w-0 items-center gap-2"><TeamBadge abbr={g.away.abbr} /><div className="min-w-0"><p className="truncate font-extrabold">{g.away.name}</p><p className="text-xs text-muted-foreground">{g.away.record}</p></div></div>
         <div className="text-center">
@@ -90,13 +96,13 @@ function GameCard({ g, book }: { g: Game; book: BookId }) {
         </div>
         <div className="flex min-w-0 items-center justify-end gap-2 text-right"><div className="min-w-0"><p className="truncate font-extrabold">{g.home.name}</p><p className="text-xs text-muted-foreground">{g.home.record}</p></div><TeamBadge abbr={g.home.abbr} /></div>
       </div>
-      {win && (
+      {win && g.status?.state !== "in" && g.status?.state !== "post" && (
         <div className="bg-muted px-4 py-2 text-xs font-bold">
           <div className="flex items-center justify-between"><span>{g.away.abbr} {pctOf(win.away)}%</span><span className="text-muted-foreground">Edgeline win chance{win.draw !== undefined ? ` · Draw ${pctOf(win.draw)}%` : ""}</span><span>{pctOf(win.home)}% {g.home.abbr}</span></div>
           <div className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-background"><div className="bg-foreground/70" style={{ width: `${win.away * 100}%` }} />{win.draw !== undefined && <div className="bg-muted-foreground/40" style={{ width: `${win.draw * 100}%` }} />}<div className="bg-primary" style={{ width: `${win.home * 100}%` }} /></div>
         </div>
       )}
-      <div className="space-y-3 p-4">
+      {g.status?.state !== "post" && <div className="space-y-3 p-4">
         <Market title="Money Line">
           {ml.a && <Row label={g.away.abbr} odds={<OddsButton id={`${g.id}-ml-a`} label={`${g.away.abbr} ML`} detail={match} price={ml.a.value} book={ml.a.book} />} pct={l10(f?.away)} />}
           {ml.h && <Row label={g.home.abbr} odds={<OddsButton id={`${g.id}-ml-h`} label={`${g.home.abbr} ML`} detail={match} price={ml.h.value} book={ml.h.book} />} pct={l10(f?.home)} />}
@@ -113,7 +119,7 @@ function GameCard({ g, book }: { g: Game; book: BookId }) {
             <Row label={`Under ${un.value.point}`} odds={<OddsButton id={`${g.id}-u`} label={`Under ${un.value.point}`} detail={match} price={un.value.price} book={un.book} />} pct={totalRate(false, un.value.point)} />
           </Market>
         )}
-      </div>
+      </div>}
       <Link to="/games/$league/$id" params={{ league: g.league, id: g.id }} className="flex items-center justify-between border-t px-4 py-3 text-xs font-extrabold tracking-wide text-muted-foreground uppercase hover:bg-muted">
         Matchup & more wagers <ChevronRight className="size-4" />
       </Link>

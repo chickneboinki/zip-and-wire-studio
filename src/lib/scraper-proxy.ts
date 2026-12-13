@@ -57,9 +57,9 @@ async function fetchViaRelay(targetUrl: string, init: RequestInit): Promise<Resp
   const res = await fetch(endpoint, {
     method: init.method || "GET",
     headers,
-    signal: init.signal,
+    ...(init.signal ? { signal: init.signal } : {}),
     // body only for non-GET (sports scrapers are GET)
-    body: init.body,
+    ...(init.body != null ? { body: init.body } : {}),
     redirect: "follow",
   });
 
@@ -78,7 +78,7 @@ async function fetchViaConnectProxy(targetUrl: string, init: RequestInit): Promi
     return undici.fetch(targetUrl, {
       ...init,
       dispatcher: agent,
-    }) as unknown as Promise<Response>;
+    } as never) as unknown as Promise<Response>;
   } catch (e) {
     if (!warnedProxy) {
       warnedProxy = true;

@@ -40,3 +40,37 @@ npm run dev
 ```
 
 Your laptop only needs to reach **your app’s URL**.
+
+
+## Proxy / relay on Lovable
+
+Lovable runs on cloud servers. `http://127.0.0.1:7890` will **never** work there.
+
+### Option A — no proxy (default)
+Leave secrets empty. Scrapers call FanDuel, DraftKings, and ESPN directly.
+
+### Option B — Cloudflare relay (works with Lovable)
+1. Deploy `relay-worker/` (`npx wrangler deploy`).
+2. In Lovable → **Secrets** add:
+
+```
+SCRAPER_RELAY_URL = https://edgeline-scraper-relay.<you>.workers.dev
+SCRAPER_RELAY_KEY = (optional) shared secret
+```
+
+3. Republish preview.
+
+### Option C — classic HTTP proxy (Node only)
+```
+SCRAPER_PROXY = http://user:pass@host:port
+```
+Use on your own VPS / local Node. Cloudflare Workers often cannot open CONNECT tunnels.
+
+Paste to Lovable:
+
+```
+Server scrapers use scraperFetch in src/lib/scraper-proxy.ts.
+Prefer SCRAPER_RELAY_URL (query ?url=) for Lovable; optional SCRAPER_RELAY_KEY.
+Never set SCRAPER_PROXY to 127.0.0.1 on Lovable.
+Never use VITE_ prefix for these secrets.
+```

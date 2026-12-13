@@ -5,6 +5,7 @@ import {
   useSearch,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -131,6 +132,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <div className="min-h-screen pb-24 md:pb-0">
+        <NavProgress />
         <TopNav />
         <Outlet />
       </div>
@@ -138,6 +140,11 @@ function RootComponent() {
       <ParlayChat />
     </QueryClientProvider>
   );
+}
+
+function NavProgress() {
+  const loading = useRouterState({ select: (s) => s.status === "pending" });
+  return <div aria-hidden className={`fixed inset-x-0 top-0 z-50 h-0.5 origin-left bg-primary transition-transform duration-500 ${loading ? "scale-x-75" : "scale-x-0"}`} />;
 }
 
 const NAV = [

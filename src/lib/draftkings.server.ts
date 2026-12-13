@@ -98,8 +98,10 @@ async function dkGet(path: string, ttl: number): Promise<DkPayload | null> {
           signal: AbortSignal.timeout(20_000),
         });
         if (res.status === 403 || res.status === 429) {
-          await sleep(500 * (attempt + 1) + Math.random() * 500);
-          continue;
+          // Blocked from this host: give up fast instead of looping every region.
+          console.error("DraftKings blocked", res.status);
+          cache.set(path, { at: Date.now(), v: null });
+          return null;
         }
         if (!res.ok) {
           lastErr = res.status;

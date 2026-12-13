@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { adminStatus, adminSync } from "@/lib/admin.functions";
+import { adminFillStats, adminStatus, adminSync } from "@/lib/admin.functions";
 import { todayISO } from "@/lib/dates";
 
 const LEAGUES = ["nba", "nfl", "ncaaf", "ncaab", "nhl", "mlb", "soccer"] as const;
@@ -14,6 +14,7 @@ export const Route = createFileRoute("/admin")({
 function AdminPage() {
   const sync = useServerFn(adminSync);
   const status = useServerFn(adminStatus);
+  const fill = useServerFn(adminFillStats);
   const [key, setKey] = useState("");
   const [day, setDay] = useState(todayISO());
   const [busy, setBusy] = useState(false);
@@ -29,6 +30,15 @@ function AdminPage() {
       try {
         const r = await sync({ data: { key, day, league } });
         setLog((l) => [...l, `${league.toUpperCase()}: saved ${r.saved.join(", ") || "nothing"}`]);
+        if (r.saved.includes("props")) {
+          let start = 0, total = 1, got = 0;
+          while (start < total) {
+            const f = await fill({ data: { key, day, league, start } });
+            start = f.next; total = f.total; got += f.filled;
+            if (f.next >= f.total) break;
+          }
+          setLog((l) => [...l, `${league.toUpperCase()}: player stats saved for ${got} of ${total} props`]);
+        }
       } catch (e) {
         setLog((l) => [...l, `${league.toUpperCase()}: ${e instanceof Error ? e.message : "failed"}`]);
       }

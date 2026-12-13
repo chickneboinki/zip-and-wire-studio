@@ -212,7 +212,7 @@ export async function loadProps(league: LeagueId, day?: string): Promise<{ props
       error: "Edgeline projection odds — our model, not sportsbook prices.",
     };
   }
-  if (books.error) return { props: [], live: false, error: books.error };
+  if ("error" in books && books.error) return { props: [], live: false, error: books.error };
   return { props: [], live: false, error: "No player props for this day yet." };
 }
 // ---------- player game log ----------

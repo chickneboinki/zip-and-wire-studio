@@ -19,10 +19,16 @@ export const getPlayerLog = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ league: leagueSchema, player: z.string().min(1).max(80), marketKey: z.string().max(40) }).parse(d))
   .handler(async ({ data }) => loadPlayerLog(data.league, data.player, data.marketKey));
 
-// One request for a bundle of players, so a page of cards isn't 60 separate calls.
+// Limit each wave to three players (each can fetch a log and profile).
 export const getPlayerLogs = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ league: leagueSchema, items: z.array(z.object({ player: z.string().min(1).max(80), marketKey: z.string().max(40) })).max(25) }).parse(d))
-  .handler(async ({ data }) => Promise.all(data.items.map((x) => loadPlayerLog(data.league, x.player, x.marketKey).catch(() => null))));
+  .handler(async ({ data }) => {
+    const results: Awaited<ReturnType<typeof loadPlayerLog>>[] = [];
+    for (let i = 0; i < data.items.length; i += 3) {
+      results.push(...await Promise.all(data.items.slice(i, i + 3).map((x) => loadPlayerLog(data.league, x.player, x.marketKey).catch(() => null))));
+    }
+    return results;
+  });
 
 export const getInjuries = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ league: leagueSchema }).parse(d))

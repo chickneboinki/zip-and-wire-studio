@@ -40,7 +40,7 @@ use the editor.
 - Parlay selection context lives in `parlay-context.server.ts`; use observed ESPN team/injury data and kickoff-hour Open-Meteo forecasts, explicitly mark unknowns, and never equate season totals with league defense ranks.
 - Parlay eligibility and weather scope rules live in pure `parlay-context.ts` with tests; unavailable players are excluded, questionable/returning players require contextual review.
 - Shared parlays are bounded, validated URL-fragment snapshots, not stored records or placed wagers; canvas image export runs only on user action, so sharing never triggers AI inference.
-- Player log lookups are client-throttled (6 at once) and retried in `props-queries.ts`; empty ESPN searches are never cached (`forget` in `espn.server.ts`) so a "Pull stats" refetch can recover missed stats.
+- Player logs use four-item client bundles and three-player server waves to stay within outbound limits; ESPN JSON lookups deduplicate in-flight requests and prefer site.api with site.web fallback because published player searches can be blocked. Never cache empty searches, so "Pull stats" can recover misses.
 - No shared daily sync/admin page: `cached()` in `snapshots.server.ts` always pulls live, per visitor (user removed the sync).
 - Fresh ESPN scoreboard/box data is queried separately from daily snapshots via sports-live.functions.ts; daily odds must never be labeled confirmed in-play offers.
 - Live eligibility, exact two-team matching and prop progress are pure helpers in live-props.ts, with focused tests; completed props are hidden on list and detail paths.

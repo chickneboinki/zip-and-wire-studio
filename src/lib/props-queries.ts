@@ -4,14 +4,14 @@ import type { PlayerLog } from "./stats.server";
 import type { LeagueId } from "./sports";
 
 export const propsQuery = (league: LeagueId, day = "") => queryOptions({ queryKey: ["props", league, day], queryFn: () => getProps({ data: day ? { league, day } : { league } }), refetchInterval: 5 * 60_000, staleTime: 60_000 });
-// Lookups made in the same moment are bundled (up to 20 per request, 3 requests at once).
+// Small bundles keep ESPN lookups within the published server's request limits.
 type Pending = { player: string; marketKey: string; resolve: (v: PlayerLog | null) => void; reject: (e: unknown) => void };
 const queues = new Map<LeagueId, Pending[]>();
 let running = 0;
 const flush = (league: LeagueId) => {
   const q = queues.get(league) ?? [];
   while (q.length > 0 && running < 3) {
-    const batch = q.splice(0, 20);
+    const batch = q.splice(0, 4);
     running++;
     getPlayerLogs({ data: { league, items: batch.map((b) => ({ player: b.player, marketKey: b.marketKey })) } })
       .then((r) => batch.forEach((b, i) => b.resolve(r[i] ?? null)))

@@ -13,6 +13,8 @@ export const ESPN_PATH: Record<LeagueId, string> = {
 };
 
 const cache = new Map<string, { at: number; v: unknown }>();
+// Share concurrent lookups for the same player across points/rebounds/etc.
+const pending = new Map<string, Promise<unknown | null>>();
 
 export const forget = (url: string) => cache.delete(url);
 
@@ -28,22 +30,36 @@ const ESPN_HEADERS = {
 export async function getJson<T>(url: string, ttlMs: number): Promise<T | null> {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < ttlMs) return hit.v as T;
+  const inflight = pending.get(url);
+  if (inflight) return inflight as Promise<T | null>;
+  const request = fetchJson<T>(url, ttlMs);
+  pending.set(url, request);
+  try { return await request; }
+  finally { pending.delete(url); }
+}
+
+async function fetchJson<T>(url: string, ttlMs: number): Promise<T | null> {
+  // Both ESPN hosts serve this API; the web host blocks our published searches.
+  const alternate = url.replace("https://site.web.api.espn.com/", "https://site.api.espn.com/");
+  const urls = alternate === url ? [url] : [alternate, url];
+  for (const target of urls) {
   try {
-    const res = await scraperFetch(url, {
+    const res = await scraperFetch(target, {
       headers: ESPN_HEADERS,
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
-      console.error("Stats fetch failed", res.status, url.replace(/apiKey=[^&]+/, "apiKey=***"));
-      return null;
+      console.error("Stats fetch failed", res.status, target.replace(/apiKey=[^&]+/, "apiKey=***"));
+      continue;
     }
     const v = (await res.json()) as T;
     cache.set(url, { at: Date.now(), v });
     return v;
   } catch (e) {
     console.error("Stats fetch error", e);
-    return null;
   }
+  }
+  return null;
 }
 
 export const espn = <T,>(league: LeagueId, path: string, ttl = 10 * 60_000) =>

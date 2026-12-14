@@ -3,7 +3,7 @@ import type { ParlayResult } from "./parlay.server";
 import { formatAmerican } from "./odds-math";
 
 const snapshotSchema = z.object({
-  legs: z.array(z.object({ id: z.string().max(200), league: z.string().max(20), label: z.string().max(250), detail: z.string().max(250), price: z.number().finite(), prob: z.number().min(0).max(1), kind: z.enum(["prop", "milestone", "moneyline"]), l5: z.number().min(0).max(100).nullable().optional(), l10: z.number().min(0).max(100).nullable().optional() })).min(1).max(25),
+  legs: z.array(z.object({ id: z.string().max(200), league: z.string().max(20), label: z.string().max(250), detail: z.string().max(250), price: z.number().finite(), prob: z.number().min(0).max(1), kind: z.enum(["prop", "milestone", "moneyline", "spread", "total"]), l5: z.number().min(0).max(100).nullable().optional(), l10: z.number().min(0).max(100).nullable().optional() })).min(1).max(25),
   note: z.string().max(4000), stake: z.number().min(1).max(10000), payout: z.number().finite().min(0), odds: z.number().finite(), chance: z.number().min(0).max(1),
 });
 export function encodeParlay(res: ParlayResult): string {
@@ -36,7 +36,7 @@ export async function downloadParlay(res: ParlayResult): Promise<void> {
     c.fillStyle = "#ffffff"; c.font = "bold 25px sans-serif"; c.fillText(`${i + 1}. ${l.label}`, 44, y, 775);
     c.fillStyle = "#9bef45"; c.fillText(formatAmerican(l.price), 835, y);
     c.fillStyle = "#b8c5cf"; c.font = "20px sans-serif"; c.fillText(`${l.league.toUpperCase()} · ${l.detail}`, 44, y + 32, 900);
-    if (l.kind !== "moneyline") c.fillText(`L5: ${l.l5 ?? "N/A"}%  ·  L10: ${l.l10 ?? "N/A"}%`, 44, y + 61);
+    if (l.kind === "prop" || l.kind === "milestone") c.fillText(`L5: ${l.l5 ?? "N/A"}%  ·  L10: ${l.l10 ?? "N/A"}%`, 44, y + 61);
   });
   c.fillStyle = "#b8c5cf"; c.font = "18px sans-serif"; c.fillText("Shared snapshot · odds may change · not a placed wager", 44, canvas.height - 35);
   const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => b ? resolve(b) : reject(new Error("Image download failed")), "image/png"));

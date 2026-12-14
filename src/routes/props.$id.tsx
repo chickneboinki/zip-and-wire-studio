@@ -25,7 +25,7 @@ export const Route = createFileRoute("/props/$id")({
     const res = await context.queryClient.ensureQueryData(propsQuery(deps.league, deps.day));
     const prop = res.props.find((p) => p.id === params.id);
     if (!prop) throw notFound();
-    if (!prop.history) await context.queryClient.ensureQueryData(logQuery(prop.league, prop.player, prop.marketKey)).catch(() => null);
+    if (!prop.history?.length) await context.queryClient.ensureQueryData(logQuery(prop.league, prop.player, prop.marketKey)).catch(() => null);
     return { title: `${prop.player} ${prop.market}` };
   },
   head: ({ loaderData }) => ({ meta: [{ title: loaderData ? `${loaderData.title} — Edgeline` : "Player prop — Edgeline" }, { name: "description", content: "Real game log, hit rates and every book's price for this player prop." }, { property: "og:title", content: "Player prop — Edgeline" }, { property: "og:description", content: "Real game log, hit rates and every book's price for this player prop." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -40,7 +40,7 @@ function PropPage() {
   const { data } = useSuspenseQuery(propsQuery(league, day));
   const { data: liveData } = useQuery(sportsLiveQuery(league, day || todayISO()));
   const p = data.props.find((x) => x.id === id);
-  const { data: remoteLog } = useQuery({ ...logQuery(league, p?.player ?? "", p?.marketKey ?? ""), enabled: !!p && !p.history });
+  const { data: remoteLog } = useQuery({ ...logQuery(league, p?.player ?? "", p?.marketKey ?? ""), enabled: !!p && !p.history?.length });
   const [n, setN] = useState<"5" | "10" | "20">("10");
   const [side, setSide] = useState<Side>(initial);
   const { data: table = [] } = useQuery(teamTableQuery(league));
@@ -48,7 +48,7 @@ function PropPage() {
   const current = matchingGame(liveData?.games ?? [], p);
   if (current?.status?.state === "post") return <div className="p-10"><p>FINAL · This game has ended. Its props are no longer active.</p><Link to="/props" search={{ league }}>Back to props</Link></div>;
   const actual = boxStat(liveData?.boxes[current?.id ?? ""]?.[p.player], p.marketKey);
-  const log = p.history ? { team: p.team ?? "", position: p.position ?? "", games: p.history } : remoteLog;
+  const log = p.history?.length ? { team: p.team ?? "", position: p.position ?? "", games: p.history } : remoteLog;
   const ins = insight(p, side, log, table);
   const quote = side === "Over" ? p.over : p.under;
   const all = log?.games ?? [];

@@ -62,9 +62,9 @@ function PropsPage() {
   const allMarkets = [...new Set(data.props.map((p) => p.market))];
     const [shown, setShown] = useState(60);
   const visible = useMemo(() => new Set(data.props.filter((p) => (game === "all" || p.matchup === game) && `${p.player} ${p.market}`.toLowerCase().includes(q.toLowerCase())).slice(0, minHit === "0" ? shown : Math.max(shown, 200)).map((p) => p.id)), [data.props, game, q, shown, minHit]);
-  const logs = useQueries({ queries: data.props.map((p) => ({ ...logQuery(p.league, p.player, p.marketKey), enabled: !p.history && !!p.marketKey && visible.has(p.id) })) });
+  const logs = useQueries({ queries: data.props.map((p) => ({ ...logQuery(p.league, p.player, p.marketKey), enabled: !p.history?.length && !!p.marketKey && visible.has(p.id) })) });
   const rows = data.props.map((p, i) => {
-    const log = p.history ? { team: p.team ?? "", position: p.position ?? "", games: p.history } : logs[i]?.data;
+    const log = p.history?.length ? { team: p.team ?? "", position: p.position ?? "", games: p.history } : logs[i]?.data;
     // "All" shows each prop on its suggested side: whichever of Over/Under rates better.
     const pick = (): { s: Side; i: Insight } => {
       if (side !== "All") return { s: side, i: insight(p, side, log, table, books) };
@@ -76,7 +76,7 @@ function PropsPage() {
     const currentGame = matchingGame(liveData?.games ?? [], p);
     const actual = boxStat(liveData?.boxes[currentGame?.id ?? ""]?.[p.player], p.marketKey);
     const graded = p.result ?? (currentGame?.status?.state === "post" ? gradeProp(actual, p.line) ?? undefined : undefined);
-    return { p: graded ? { ...p, result: graded } : p, status: currentGame?.status, actual, side: rowSide, values: (log?.games ?? []).map((g) => g.value), loading: !p.history && visible.has(p.id) && (logs[i]?.isFetching ?? false), i: ins };
+    return { p: graded ? { ...p, result: graded } : p, status: currentGame?.status, actual, side: rowSide, values: (log?.games ?? []).map((g) => g.value), loading: !p.history?.length && visible.has(p.id) && (logs[i]?.isFetching ?? false), i: ins };
   });
   const hitOf = (r: (typeof rows)[number]) => milestones ? milestoneRate(r.values, suggestedMilestone(r.p.line, r.p.alts).line, Number(range)) : r.i.rates[rangeKey[range]];
   const list = rows

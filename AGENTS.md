@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
+- Dehydrate and hydrate the per-request QueryClient through the router, so server-loaded player histories survive hydration without disappearing or being fetched twice.
 - Odds come first from live FanDuel (`src/lib/fanduel.server.ts`, public sbapi, no key, cached 2–5 min) for games and player props; then The Odds API (`ODDS_API_KEY`), ESPN posted lines, seeded samples, so pages never break.
 - Betting math lives in pure `src/lib/odds-math.ts` / `src/lib/ev.ts` with tests in `src/test/` — keep EV logic out of components.
 - Sample data must be seeded (`seeded()` in `src/lib/sports.ts`), never Math.random, so SSR and client render the same.

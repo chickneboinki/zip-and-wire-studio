@@ -16,5 +16,10 @@
 ## Live sports update
 - [ ] Fresh live/final game status and prop progress; remove ended props.
 - [ ] Live-game and milestone-only filters, with safe live Parlay AI handling.
-- [ ] Complete batched ESPN sync with retries and explicit missing-stat reporting.
+- [x] Remove shared ESPN sync; each visitor pulls their own stats.
 - [ ] Focused checks and save changes.
+
+## ESPN history repair
+- [x] Prefer the working ESPN API host, deduplicate lookups, and keep player batches small.
+- [x] Read Props list/detail, Parlay AI and projection paths; retry empty histories instead of treating them as loaded.
+- [x] Verify recent history in the preview and save the repair.

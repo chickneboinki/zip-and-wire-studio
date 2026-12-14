@@ -44,7 +44,7 @@ async function candidates(leagues: LeagueId[], day: string): Promise<ContextLeg[
     for (let offset = 0; offset < props.length; offset += 3) await Promise.all(props.slice(offset, offset + 3).map(async (x) => {
       const injury = injuries.find((i) => playerKey(i.player) === playerKey(x.player));
       if (injury && unavailablePlayer(injury.status)) return;
-      const log = x.history ? { games: x.history } : await loadPlayerLog(x.league, x.player, x.marketKey).catch(() => null);
+      const log = x.history?.length ? { games: x.history } : await loadPlayerLog(x.league, x.player, x.marketKey).catch(() => null);
       const vals = (log?.games ?? []).map((v) => v.value);
       const history = (log?.games ?? []).slice(0, 10).map((v) => `${v.date.slice(0, 10)} vs ${v.opp}: ${v.value}`).join("; ");
       const playerContext = `${x.player} (${x.market}) · Player team: ${x.team || (log && "team" in log ? log.team : "unknown")}; injury: ${injury ? `${injury.status}, ${injury.detail}, reported return ${injury.returnDate || "unknown"}` : "not listed on available report (not proof of health)"}; recent dated stats: ${history || "unavailable"}. Gaps alone do not prove an injury return.`;

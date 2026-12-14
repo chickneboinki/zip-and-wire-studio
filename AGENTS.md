@@ -47,3 +47,4 @@ use the editor.
 - Live eligibility, exact two-team matching and prop progress are pure helpers in live-props.ts, with focused tests; completed props are hidden on list and detail paths.
 - Parlay AI excludes started games from pregame candidates and returns a no-slip explanation for live requests until the feed verifies open in-play markets; this prevents stale prices masquerading as live bets.
 - Past-day props show final WON/LOST grades via `gradeProp` (live-props.ts); today hides ended props.
+- When the AI Gateway call fails, Parlay AI falls back to a stats-only picker (fallbackPick) so users still get a slip.

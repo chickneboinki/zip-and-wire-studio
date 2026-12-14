@@ -106,7 +106,8 @@ export async function buildParlay(leagues: LeagueId[], day: string, ask: string,
     for await (const ev of stream) if (ev.type === "response.output_text.delta") text += ev.delta;
   } catch (e) {
     console.error("parlay ai failed", e);
-    return { ...empty, note: "", error: "The parlay builder is busy right now. Try again in a moment." };
+    const ids = fallbackPick(pool, target);
+    text = JSON.stringify({ ids, note: "AI picks are unavailable right now (out of AI credits or busy), so this slip was built from the highest-chance legs by odds and L5/L10 hit rates." });
   }
   let parsed: { ids?: string[]; note?: string } = {};
   try { parsed = JSON.parse(text) as typeof parsed; } catch { /* handled below */ }
@@ -134,4 +135,22 @@ export function targetOdds(ask: string, stake: number): number | null {
   const pays = /pays?\s*\$?(\d+)/i.exec(ask);
   if (pays && stake > 0 && Number(pays[1]) > stake) return Math.round(((Number(pays[1]) - stake) / stake) * 100);
   return null;
+}
+
+/** Stats-only fallback: highest-chance legs, one per player/stat or game, until the target odds (or 4 legs) is reached. */
+function fallbackPick(pool: ContextLeg[], target: number | null): string[] {
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  let dec = 1;
+  const goal = target ? 1 + target / 100 : null;
+  for (const c of [...pool].sort((a, b) => b.prob - a.prob)) {
+    const base = c.kind === "moneyline" ? c.id.replace(/:(home|away)$/, "") : c.id.replace(/^(pp|ms):/, "p:").replace(/:(Over|Under|[\d.]+)$/, "");
+    if (seen.has(base)) continue;
+    seen.add(base);
+    ids.push(c.id);
+    dec *= c.price > 0 ? 1 + c.price / 100 : 1 + 100 / -c.price;
+    if (goal ? dec >= goal : ids.length >= 4) break;
+    if (ids.length >= 25) break;
+  }
+  return ids;
 }

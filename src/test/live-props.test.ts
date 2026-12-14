@@ -31,3 +31,13 @@ describe("live props", () => {
     expect(historyComplete([{ value: 12 }])).toBe(true);
   });
 });
+
+import { gradeProp } from "../lib/live-props";
+describe("gradeProp", () => {
+  it("grades over, under, push and unknown", () => {
+    expect(gradeProp(25, 20.5)?.outcome).toBe("over");
+    expect(gradeProp(18, 20.5)?.outcome).toBe("under");
+    expect(gradeProp(20, 20)?.outcome).toBe("push");
+    expect(gradeProp(null, 20)).toBeNull();
+  });
+});

@@ -41,8 +41,8 @@ use the editor.
 - Parlay eligibility and weather scope rules live in pure `parlay-context.ts` with tests; unavailable players are excluded, questionable/returning players require contextual review.
 - Shared parlays are bounded, validated URL-fragment snapshots, not stored records or placed wagers; canvas image export runs only on user action, so sharing never triggers AI inference.
 - Player log lookups are client-throttled (6 at once) and retried in `props-queries.ts`; empty ESPN searches are never cached (`forget` in `espn.server.ts`) so a "Pull stats" refetch can recover missed stats.
-- Daily snapshots: games/props/trends server fns read `daily_snapshots` (Lovable Cloud) first via `cached()` in `snapshots.server.ts`, scraping live only when no saved copy exists; `/admin` (ADMIN_PASSWORD secret) pulls and saves a day per league so blocked networks never hit scrapers.
+- No shared daily sync/admin page: `cached()` in `snapshots.server.ts` always pulls live, per visitor (user removed the sync).
 - Fresh ESPN scoreboard/box data is queried separately from daily snapshots via sports-live.functions.ts; daily odds must never be labeled confirmed in-play offers.
 - Live eligibility, exact two-team matching and prop progress are pure helpers in live-props.ts, with focused tests; completed props are hidden on list and detail paths.
-- Admin stats filling uses small sequential batches with bounded retries and cumulative completeness reporting; retain previously saved histories when resyncing odds.
 - Parlay AI excludes started games from pregame candidates and returns a no-slip explanation for live requests until the feed verifies open in-play markets; this prevents stale prices masquerading as live bets.
+- Past-day props show final WON/LOST grades via `gradeProp` (live-props.ts); today hides ended props.

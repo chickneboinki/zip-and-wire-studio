@@ -121,7 +121,7 @@ export function DayPicker({ value, onChange }: { value: string; onChange: (d: st
 /** Graded result for a finished game's prop, from the final box score. */
 export function ResultBadge({ r, side, market }: { r: { actual: number; outcome: "over" | "under" | "push" }; side: "Over" | "Under"; market: string }) {
   const hit = r.outcome === side.toLowerCase();
-  const label = r.outcome === "push" ? "PUSH" : hit ? "HIT" : "MISSED";
+  const label = r.outcome === "push" ? "PUSH" : hit ? "WON" : "LOST";
   return (
     <p className={cn("mt-2 rounded-lg px-2 py-1 text-xs font-extrabold", r.outcome === "push" ? "bg-muted text-muted-foreground" : hit ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive")}>
       {label} · Final {r.actual} {market}

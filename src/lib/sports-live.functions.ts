@@ -8,10 +8,10 @@ export const getSportsLive = createServerFn({ method: "GET" })
     const { loadBoxValues } = await import("./live.server");
     const games = await espnGames(data.league, data.day).catch(() => null);
     const boxes: Record<string, Record<string, Record<string, number>>> = {};
-    const live = (games ?? []).filter((g) => g.status?.state === "in" && g.espnId);
+    const live = (games ?? []).filter((g) => (g.status?.state === "in" || g.status?.state === "post") && g.espnId);
     // Bound requests; missing stats stay explicitly unknown.
-    for (let i = 0; i < Math.min(live.length, 12); i += 3) {
-      await Promise.all(live.slice(i, Math.min(i + 3, 12)).map(async (g) => {
+    for (let i = 0; i < Math.min(live.length, 24); i += 3) {
+      await Promise.all(live.slice(i, Math.min(i + 3, 24)).map(async (g) => {
         const values = await loadBoxValues(data.league, g.espnId!).catch(() => new Map<string, Record<string, number>>());
         boxes[g.id] = Object.fromEntries(values);
       }));

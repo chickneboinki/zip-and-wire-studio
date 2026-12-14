@@ -45,3 +45,9 @@ export function boxStat(rec: Record<string, number> | undefined, marketKey: stri
   }
   return null;
 }
+
+/** Final grade of a prop from the actual stat; null when the stat is unknown. */
+export function gradeProp(actual: number | null, line: number): { actual: number; outcome: "over" | "under" | "push" } | null {
+  if (actual === null) return null;
+  return { actual, outcome: actual > line ? "over" : actual < line ? "under" : "push" };
+}

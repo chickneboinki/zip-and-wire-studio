@@ -86,7 +86,7 @@ function GameCard({ g, book }: { g: Game; book: BookId }) {
   const totalRate = (over: boolean, line?: number) => { if (!f || line === undefined) return null; const o = overRate([...f.home.totals, ...f.away.totals], line); if (o === null) return null; const v = over ? o : 100 - o; return { pct: v, note: `${over ? "Over" : "Under"} hit ${v}% L10` }; };
   return (
     <article className="overflow-hidden rounded-2xl border bg-card shadow-card">
-      <p className="px-4 pt-3 text-xs font-black text-primary">{g.status?.state === "in" ? "LIVE" : g.status?.state === "post" ? "FINAL · Game ended" : g.status?.state === "pre" ? "Scheduled" : "Status unavailable"}</p>
+      <p className="px-4 pt-3 text-xs font-black text-primary">{g.status?.state === "in" ? "LIVE" : g.status?.state === "post" ? `FINAL · ${(g.status.homeScore ?? 0) === (g.status.awayScore ?? 0) ? "Tie" : `${(g.status.homeScore ?? 0) > (g.status.awayScore ?? 0) ? g.home.name : g.away.name} won`}` : g.status?.state === "pre" ? "Scheduled" : "Status unavailable"}</p>
       {g.status?.state === "in" && <p className="px-4 text-xs text-muted-foreground">Scores are live; listed prices and win estimates may be pregame, not confirmed live offers.</p>}
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 p-4">
         <div className="flex min-w-0 items-center gap-2"><TeamBadge abbr={g.away.abbr} /><div className="min-w-0"><p className="truncate font-extrabold">{g.away.name}</p><p className="text-xs text-muted-foreground">{g.away.record}</p></div></div>

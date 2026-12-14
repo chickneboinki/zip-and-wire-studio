@@ -13,7 +13,7 @@ import { formatAmerican } from "@/lib/odds-math";
 import { logQuery, propsQuery, teamTableQuery } from "@/lib/props-queries";
 import { bookName, LEAGUES, type BookId, type LeagueId } from "@/lib/sports";
 import { sportsLiveQuery } from "@/lib/live-queries";
-import { activeProp, matchingGame, boxStat, propProgress } from "@/lib/live-props";
+import { activeProp, matchingGame, boxStat, propProgress, gradeProp } from "@/lib/live-props";
 import type { GameStatus } from "@/lib/sports";
 import type { LiveProp } from "@/lib/stats.server";
 
@@ -42,6 +42,7 @@ function PropsPage() {
   const navigate = Route.useNavigate();
   const { data } = useSuspenseQuery(propsQuery(league, day));
   const { data: liveData } = useQuery(sportsLiveQuery(league, day || todayISO()));
+  const pastDay = !!day && day < todayISO();
   const [game, setGame] = useState("all");
   const matchups = [...new Set(data.props.map((p) => p.matchup))];
   const { data: table = [] } = useQuery(teamTableQuery(league));
@@ -74,11 +75,12 @@ function PropsPage() {
     const { s: rowSide, i: ins } = pick();
     const currentGame = matchingGame(liveData?.games ?? [], p);
     const actual = boxStat(liveData?.boxes[currentGame?.id ?? ""]?.[p.player], p.marketKey);
-    return { p, status: currentGame?.status, actual, side: rowSide, values: (log?.games ?? []).map((g) => g.value), loading: !p.history && visible.has(p.id) && (logs[i]?.isFetching ?? false), i: ins };
+    const graded = p.result ?? (currentGame?.status?.state === "post" ? gradeProp(actual, p.line) ?? undefined : undefined);
+    return { p: graded ? { ...p, result: graded } : p, status: currentGame?.status, actual, side: rowSide, values: (log?.games ?? []).map((g) => g.value), loading: !p.history && visible.has(p.id) && (logs[i]?.isFetching ?? false), i: ins };
   });
   const hitOf = (r: (typeof rows)[number]) => milestones ? milestoneRate(r.values, suggestedMilestone(r.p.line, r.p.alts).line, Number(range)) : r.i.rates[rangeKey[range]];
   const list = rows
-    .filter(({ p, status }) => !p.result && activeProp(status?.state, liveOnly) && (!milestones || (book === "fanduel" && !!p.alts?.length)))
+    .filter(({ p, status }) => (pastDay ? !liveOnly && (!!p.result || status?.state === "post") : !p.result && activeProp(status?.state, liveOnly)) && (!milestones || (book === "fanduel" && !!p.alts?.length)))
     .filter(({ p }) => game === "all" || p.matchup === game)
     .filter(({ p }) => `${p.player} ${p.market}`.toLowerCase().includes(q.toLowerCase()))
     .filter(({ p, i }) => (milestones || p.projection || (i.quote && i.quote.book === book)) && (!plusOnly || (i.quote?.price ?? -Infinity) > 0) && (markets.length === 0 || markets.includes(p.market)))
@@ -173,7 +175,7 @@ function PropCard({ p, side, range, i, loading, day, values, status, actual, mil
   return (
     <Link to="/props/$id" params={{ id: p.id }} search={{ league: p.league, side, ...(day ? { day } : {}) }} className={`rounded-2xl border bg-card p-3 shadow-card transition-colors hover:border-primary ${!milestones && p.line > 0.5 ? "grid grid-cols-[minmax(0,1fr)_minmax(0,0.75fr)] gap-3" : "block"}`}>
       <div className="min-w-0">
-      <p className="mb-2 text-xs font-bold">{status?.state === "in" ? `LIVE · ${status.detail}` : status?.state === "pre" ? "Scheduled" : "Status unavailable"}</p>
+      <p className="mb-2 text-xs font-bold">{status?.state === "in" ? `LIVE · ${status.detail}` : status?.state === "pre" ? "Scheduled" : status?.state === "post" || p.result ? "FINAL" : "Status unavailable"}</p>
       {status?.state === "in" && <p className="mb-2 text-sm font-bold text-primary">{propProgress(actual, milestones ? suggestedMilestone(p.line, p.alts).line : p.line, milestones ? "Milestone" : side)}</p>}
       {!milestones && <><div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
         <span className="grid size-11 place-items-center rounded-full bg-hero font-display font-black">{p.player.split(" ").map((x) => x[0]).join("").slice(0, 3)}</span>
